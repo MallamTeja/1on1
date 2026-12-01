@@ -57,7 +57,8 @@ needed (`frontend/package.json`, `pnpm-lock.yaml`, root `package.json`).
 3. Read this file.
 4. `ListAgents` — see what sessions exist. Expect none on a fresh start.
 5. Ask Teja to open idle peer sessions for whatever you plan to parallelise.
-6. Check `git status` — see §7, some work is staged and uncommitted.
+6. Tree is clean as of `43ef7c2` (see §7); still run `git status` in case a
+   peer left work behind.
 7. Check §6 for open questions that block work.
 
 ---
@@ -68,8 +69,8 @@ needed (`frontend/package.json`, `pnpm-lock.yaml`, root `package.json`).
 migration is complete and verified**; the **backend auth layer is complete and
 tested** but persists to an in-memory store; **no database exists anywhere yet**.
 The legacy `1on1_sb` (Java/Spring) project is being wound down — its AWS EC2
-instance is stopped and its Vercel deployment is a known open risk. Nothing has
-been committed in two days of work.
+instance is stopped and its Vercel deployment is a known open risk. All two
+days of work landed in a single commit, `43ef7c2`, on 2026-09-07.
 
 ---
 
@@ -157,6 +158,12 @@ these fail silently:
    - **Local Postgres for dev now, RDS when deploying** — $0, same Postgres,
      unblocks everything. This was the recommendation; he never explicitly
      accepted it.
+     **Verified 2026-09-08: PostgreSQL 18 is already installed natively and
+     the service `postgresql-x64-18` is RUNNING.** Binaries under
+     `C:\Program Files\PostgreSQL\18`; `psql` is not on PATH. So "local
+     Postgres" costs an install of *nothing* — it's already up. The legacy
+     `1on1_sb` database `oneonone_dev` lives on it; create a separately and
+     clearly named database for `1on1` rather than reusing that one.
    - **RDS now** — ~$17.95/mo (`db.t4g.micro` + 20 GB in ap-south-1), covered by
      credits until 2027-02-27, then real money. Breaches his existing $9.50
      budget alarm on day one.
@@ -185,32 +192,31 @@ these fail silently:
 
 ---
 
-## 7. Git state — IMPORTANT
+## 7. Git state
 
-**Nothing has been committed in two days.** ~50 paths are uncommitted. Work was
-sorted into four groups; **Group 1 is staged and waiting for Teja's commit.**
+**Tree is clean. Baseline commit is `43ef7c2`** — 79 files, 13,452 insertions,
+4,556 deletions, committed by Teja on 2026-09-07. Everything from the two-day
+push is in it: the frontend migration, backend auth, toolchain, docs,
+`CLAUDE.md`, and this handoff itself.
 
-| Group | Contents | State |
-|---|---|---|
-| **1 — frontend TS migration** | 31 paths, all `frontend/` — 21 added, 4 modified (`index.html`, `package.json`, `vite.config.js`), 6 deleted `.jsx`/`.css` | **STAGED** |
-| **2 — backend auth** | 17 paths under `backend/` | unstaged |
-| **3 — toolchain** | `.gitignore`, root `package.json`, `pnpm-lock.yaml` | unstaged |
-| **4 — docs** | 19 paths under `docs/` | unstaged |
-| *(standalone)* | root `CLAUDE.md` — governance, deserves its own commit | unstaged |
+**The commit message understates the commit.** It reads "migrate & and port
+landing/login/register UI" — the message drafted for the frontend group alone —
+but backend auth, docs, `.gitignore`, `CLAUDE.md` and this file are all inside
+it. **Do not trust that message as an inventory.** Use `git show --stat 43ef7c2`.
+Do not suggest amending it; his commits are his.
 
-**Commit order matters: 1 → 2 → 3 → 4.** `pnpm-lock.yaml` describes packages
-from all three code groups and cannot be split. It is only self-consistent once
-every manifest it references is in `HEAD` — land it early and intermediate
-commits fail `pnpm install --frozen-lockfile`, breaking bisect and CI on
-history. Group 3 owns it, so Group 3 goes last of the code groups.
+**What was planned, and why it's now moot.** Work had been sorted into four
+groups (frontend / backend / toolchain / docs) for separate commits, with a
+required order 1 → 2 → 3 → 4. The ordering existed because `pnpm-lock.yaml`
+describes packages from every group and cannot be split: a lockfile is only
+self-consistent once every manifest it references is in `HEAD`, so landing it
+early leaves intermediate commits where `pnpm install --frozen-lockfile` fails,
+breaking bisect and CI on history. Teja committed everything at once instead,
+which sidesteps the constraint entirely. The plan was **superseded, not failed**
+— but the reasoning is reusable the next time a lockfile spans several concerns.
 
-`frontend/package.json` mixes the TS deps and the ESLint 10 bump in **one
-unsplittable hunk**. Judged as one causal change (you cannot lint `.tsx` without
-`typescript-eslint`), so it is staged with Group 1.
-
-`frontend/dist/` has **never been tracked** in any of the 12 commits — but it is
-protected only by the *uncommitted* `.gitignore`, since git reads that from the
-working tree. Committing Group 3 reasonably soon closes that gap.
+`frontend/dist/` was never tracked in any commit, and `.gitignore` (which now
+covers `dist/`) is committed — so that gap is closed.
 
 ---
 
@@ -315,6 +321,8 @@ brief you receive as a hypothesis.
 | "Root `package.json` has TypeScript changes" | It doesn't — its only hunk is toolchain. |
 | "`vite.config.js` is a toolchain change" | Its diff is **comment-only**; it belongs with the migration. |
 | "Use Flyway for migrations" | Flyway is a **JVM** tool and `CLAUDE.md` bans Java. |
+| "The memory has been corrected" — in **this handoff's own §1** | It hadn't been; the edit was still on the to-do list when the doc was written. Fixed 2026-09-08. Past tense for future work is how a handoff quietly lies — and a handoff is read by someone who cannot check you cheaply, so an unverified claim costs them a verification they don't know they need. |
+| "Nothing has been committed" — §3, §4 and §7 of this handoff | Stale within hours: Teja committed everything in `43ef7c2`. Three sections carried the same fact; fixing one would have left two live contradictions. **One fact, one home** applies inside a document too. |
 
 Workers also caught **their own** errors, which is rarer and more valuable:
 - One planned to prove file deletion via a 404 — got **200**, because Vite's SPA

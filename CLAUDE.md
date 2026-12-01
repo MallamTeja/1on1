@@ -34,6 +34,11 @@ Full spec in `docs/01-product-requirements.md`.
   belongs to **`1on1_sb`**; `1on1` must get a separately named database.
 - **Infrastructure: AWS only. No GCP.** Google OAuth is an identity
   provider — using it is not GCP hosting and does not violate this rule.
+- **AI provider: Google Gemini, called as an external HTTP API — decided
+  2026-12-01 by Teja.** Same reasoning as Google OAuth: a third-party API call
+  from the AWS-hosted backend, not GCP hosting. The key lives only in the
+  server `.env`; the browser never calls Gemini directly. Bedrock was the
+  alternative and was declined.
 
 ### Explicitly forbidden
 - **No MongoDB / Mongoose.** Removed; docs still carry historical notes.

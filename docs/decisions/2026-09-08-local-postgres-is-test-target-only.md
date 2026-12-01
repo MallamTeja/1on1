@@ -1,8 +1,21 @@
 # Local PostgreSQL 18 is the test target, not the application's database
 
-- **Status:** accepted under a stated assumption — Teja has not objected; say so if this is wrong
+- **Status:** **SUPERSEDED 2026-09-09** — was: accepted under a stated assumption
+- **Superseded by:** [2026-09-09-test-target-moved-to-lightsail.md](2026-09-09-test-target-moved-to-lightsail.md)
 - **Date:** 2026-09-08
 - **Decided by:** orchestrator, after Teja ruled "cloud db only"
+
+> **Do not act on this document.** The test target is now a separate test
+> database on the Lightsail box, reached over an SSH tunnel. The two databases
+> and the role named below — `oneonone_node_dev`, `oneonone_node_test`,
+> `oneonone_node_app` — were **never created and must not be created.**
+>
+> The reasoning below was correct given what was known, and is left unedited.
+> Note that it *predicted the blocker that killed it*: the "human step" in
+> Consequences turned out to be unavailable to every agent session, which is
+> exactly why the plan changed. One caveat on its Evidence section — the
+> `pg_hba` / `ssl = off` line could not be reproduced on 2026-09-09 because the
+> data directory is ACL-locked; treat it as unconfirmed.
 
 ## Context
 

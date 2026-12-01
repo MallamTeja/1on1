@@ -1,10 +1,24 @@
 # 01 — PostgreSQL Data Model
 
-**Status:** design document. **No migration files have been written and no
-tables have been created** — the database does not exist yet. See
-[../deployment/11-rds-provisioning-plan.md](../deployment/11-rds-provisioning-plan.md).
+**Status:** design document, **now partially implemented.** Migrations
+`backend/migrations/0001_extensions.js` and `0002_identity.js` exist and cover
+§4 and §5 (identity). Everything from §6 onward — social graph, content,
+session supply, booking, money, reputation — is still design-only, with no
+tables created. Amendments made while implementing §5 are listed in §13.
 
-**Database:** RDS PostgreSQL 17, chosen by Teja 2026-09-06.
+**Database:** PostgreSQL. **[AMENDED 2026-09-09]** This file previously said
+"RDS PostgreSQL 17, chosen by Teja 2026-09-06" and pointed at
+[../deployment/11-rds-provisioning-plan.md](../deployment/11-rds-provisioning-plan.md).
+That was superseded two days later: hosting settled on an **AWS Lightsail VPS
+with PostgreSQL co-located**, on cost grounds — see
+[../decisions/2026-09-08-hosting-settled-lightsail-vps-and-vercel.md](../decisions/2026-09-08-hosting-settled-lightsail-vps-and-vercel.md).
+The RDS provisioning plan is retained as history, not as the plan.
+
+**Server version:** the local test target is **PostgreSQL 18.6** (verified
+2026-09-09). The schema here is version-portable and deliberately uses no
+18-only SQL — in particular **not** the native `uuidv7()`, because ids are
+generated in Node (§3). Do not introduce 18-only syntax without checking what
+the Lightsail box actually runs.
 **Provenance:** ported from `1on1_sb`'s Flyway migrations
 (`V1__init.sql` … `V5`), a Postgres schema already exercised against a live
 database for this exact product. The *data model* is carried over; the Java is
@@ -80,7 +94,10 @@ id UUID PRIMARY KEY          -- application supplies a UUIDv7
 
 ### High-volume append-only logs and reference data → `bigint`
 
-`booking_status_history`, `message`, `cancellation_policy`. Never exposed as a
+`booking_status_history` and `message`. **[AMENDED 2026-09-09]** This list also
+named `cancellation_policy`, which §10 drops — a stale reference left behind by
+an incomplete excision of the cancellation engine. See §13.
+Never exposed as a
 public identifier, written far more often than entities, and 8 bytes beats 16
 in both the table and every index. Use the SQL-standard form, not `bigserial`:
 
@@ -127,7 +144,8 @@ CREATE TABLE app_user (
     location            VARCHAR(120),
     timezone            VARCHAR(64)  NOT NULL DEFAULT 'Asia/Kolkata',
     is_provider         BOOLEAN      NOT NULL DEFAULT FALSE,
-    account_status      VARCHAR(16)  NOT NULL DEFAULT 'ACTIVE',
+    account_status      VARCHAR(16)  NOT NULL DEFAULT 'ACTIVE',  -- moderation state
+    verification_status VARCHAR(16)  NOT NULL DEFAULT 'UNVERIFIED', -- email-proof state [AMENDED]
     rating_avg          NUMERIC(3,2),
     rating_count        INTEGER      NOT NULL DEFAULT 0,
     follower_count      INTEGER      NOT NULL DEFAULT 0,
@@ -141,6 +159,8 @@ CREATE TABLE app_user (
     CONSTRAINT ck_app_user_provider   CHECK (auth_provider IN ('LOCAL','GOOGLE')),
     CONSTRAINT ck_app_user_status     CHECK (account_status IN
                                         ('ACTIVE','SUSPENDED','DEACTIVATED','DELETED')),
+    CONSTRAINT ck_app_user_verification CHECK (verification_status IN
+                                        ('UNVERIFIED','PENDING','VERIFIED','REJECTED')),
     -- every account must be reachable by at least one credential
     CONSTRAINT ck_app_user_credential CHECK (password_hash IS NOT NULL
                                              OR google_subject IS NOT NULL),
@@ -158,6 +178,21 @@ sources of truth: any code path that updates `email` without recomputing
 `email_normalized` silently breaks uniqueness, and nothing in the database
 prevents it. A `LOWER(email)` expression index cannot drift — Postgres
 recomputes it on every write. One column, one truth.
+
+**[AMENDED 2026-09-09] — `verification_status` added.** This column was missing
+from this document while three other places already required it: `toUserResponse()`
+in `backend/src/lib/session.js`, the non-optional `verificationStatus` in
+`frontend/src/lib/types.ts`, and the exact-key-set assertion at
+`backend/tests/auth.test.js:69`. It was not a new invention — `1on1_sb` carried
+the identical column and CHECK (`V1__init.sql:42` and `:58-59`) and the port to
+this repo dropped it silently, along with `cover_url` and `profile_metadata`.
+
+It is **orthogonal to `account_status`** and must not be merged into it.
+`account_status` is *moderation* state — what the platform did to the account.
+`verification_status` is *email-proof* state — whether the user proved they own
+the address. An ACTIVE account can be UNVERIFIED, and a VERIFIED account can be
+SUSPENDED; one column cannot express both axes without making combinations
+unrepresentable. Landed in `backend/migrations/0002_identity.js`.
 
 `ck_app_user_credential` is what makes email+password and Google-linked accounts
 coexist safely: a Google user has no `password_hash`, a local user has no
@@ -216,6 +251,14 @@ CREATE INDEX ix_follow_reverse ON follow (following_id, created_at DESC);
 unique on `(follower_id, following_id)`. The surrogate is dead weight: nothing
 references a follow row by ID, and it costs 16 bytes plus an entire extra index.
 A composite PK on the natural key is the same constraint, one index cheaper.
+
+**[ADDED 2026-12-01, migration `0010_follow.js`] — counters maintained by trigger.**
+`trg_follow_counts` (`AFTER INSERT OR DELETE ON follow FOR EACH ROW`, function
+`follow_counts_sync()`) bumps `app_user.follower_count` / `following_count` in
+the same transaction as the edge, with a `GREATEST(…, 0)` floor on decrement.
+`1on1_sb` did this with two application `UPDATE`s in `FollowService`; the
+trigger also covers cascade deletes and hand-run SQL. The API inserts with
+`ON CONFLICT DO NOTHING`, so a repeated follow inserts nothing and fires nothing.
 
 ```sql
 CREATE TABLE post (
@@ -658,6 +701,8 @@ exists.
 | `ix_app_user_name_trgm` | GIN `(full_name gin_trgm_ops)` | Fuzzy people search. B-tree cannot serve `ILIKE '%x%'` |
 | `ix_app_user_provider` | `(id) WHERE is_provider` | Discover browses providers only — a small fraction of users |
 | `ix_refresh_token_user` | `(user_id) WHERE revoked_at IS NULL` | **FK index** + "log out everywhere". Partial: revoked rows are never queried, only retained |
+| `ix_refresh_token_family` | `(family_id) WHERE revoked_at IS NULL` | **[ADDED 2026-09-09]** Family-wide revocation is specified in §5 twice — "log out everywhere" and reuse detection — but had no index, so `UPDATE … WHERE family_id = $1` would seq-scan on the response to a token theft |
+| `ix_refresh_token_replaced_by` | `(replaced_by_id) WHERE replaced_by_id IS NOT NULL` | **[ADDED 2026-09-09] FK index** on the self-reference, missed against this section's own "every FK child column indexed" rule. The expiry sweep deletes ancestors, and each delete must find referencing rows to apply `ON DELETE SET NULL` |
 | `pk_follow` | `(follower_id, following_id)` | "Who do I follow" + uniqueness |
 | `ix_follow_reverse` | `(following_id, created_at DESC)` | **"Who follows me" is not a prefix of the PK.** The single most common social-schema indexing mistake — without this, follower lists full-scan |
 | `ix_post_author` | `(author_id, published_at DESC, id DESC) WHERE deleted_at IS NULL` | Profile timeline. E→S→R: equality author, then sort. `id` is the keyset tiebreaker |
@@ -750,9 +795,29 @@ maintenance cost plus a misleading map of the product:
 
 ---
 
-## 11. Migration notes (for when migrations are written)
+## 11. Migration notes
 
-**No migration files have been written.** When they are:
+**[AMENDED 2026-09-09] Two migrations now exist**, written with
+`node-pg-migrate` (Flyway is a JVM tool and is banned here — §10):
+
+| File | Covers | Notes |
+|---|---|---|
+| `backend/migrations/0001_extensions.js` | §4 | `btree_gist`, `pg_trgm`, `unaccent`. All three are *trusted* extensions in PostgreSQL 13+ (verified against the 18.6 control files on 2026-09-09), so a plain database owner can install them — no superuser needed |
+| `backend/migrations/0002_identity.js` | §5 | `app_user` + `refresh_token` and their indexes |
+
+Extensions are a **separate migration from the tables** on purpose: an extension
+is database-scoped, so folding `btree_gist` into the booking migration that
+needs it would mean rolling that migration back drops the extension out from
+under the availability constraints in another. Each `down` must reverse exactly
+what its `up` created, or the up/down/up cycle cannot be trusted.
+
+Filenames use a **zero-padded sequence**, not `node-pg-migrate`'s default
+timestamp. Timestamps exist to stop two developers minting colliding names on
+separate branches; this schema has a single writer and is ported section by
+section from this document, so a readable order that maps onto the doc's own is
+worth more than collision-proofing nobody needs.
+
+The remaining rules, for the migrations still to be written:
 
 1. **`CREATE EXTENSION btree_gist` must come first.** Every exclusion constraint
    depends on it.
@@ -781,3 +846,116 @@ maintenance cost plus a misleading map of the product:
 3. **Full-text search** — a GIN `to_tsvector` index on `post.body` was in
    `1on1_sb` and is omitted here until search requirements firm up
    (`docs/03` §8). Cheap to add.
+4. **`updated_at` maintenance — triggers or application code?** *(raised
+   2026-09-09 while implementing §5.)* `DEFAULT now()` fires on INSERT only, so
+   today every UPDATE path must set `updated_at` itself and any path that
+   forgets is silently wrong. A `moddatetime` trigger is correct-by-construction
+   and is the recommendation; it is not in migration `0002` because it would
+   change the repository's write contract mid-parcel. Same shape as open
+   question 1.
+5. **Is `ix_app_user_provider` the right shape?** *(raised 2026-09-09.)* §9
+   defines it as `(id) WHERE is_provider`. A partial index whose only key column
+   is the primary key can serve an index-only scan for "list provider ids", but
+   it cannot serve an `ORDER BY`, so a ranked Discover list still sorts in
+   memory. Widening it to `(rating_avg DESC, id)` or `(last_active_at DESC, id)`
+   is probably right — deferred rather than guessed, because the Discover query
+   that would settle it has not been written. Shipped as specified in `0002`.
+
+---
+
+## 13. Amendments and gaps found while implementing (2026-09-09)
+
+Recorded here so the document stays the source of truth rather than drifting
+behind the schema. Two workers share it as a contract, so an undocumented
+deviation is worse than the deviation itself.
+
+### 13.1 Applied to migration `0002_identity.js` — this doc amended to match
+
+| # | Change | Class | Where |
+|---|---|---|---|
+| 1 | `verification_status` column + `ck_app_user_verification` added to `app_user` | **port regression** | §5 |
+| 2 | `ix_refresh_token_family` added | design gap | §9 |
+| 3 | `ix_refresh_token_replaced_by` added | design gap | §9 |
+
+**Change 1 is a port regression, not a design gap, and the distinction matters.**
+`1on1_sb` already had this column and this exact CHECK — `V1__init.sql:42` and
+`:58-59` — and the port into this repo dropped both silently, along with
+`cover_url` (`:37`) and `profile_metadata` (`:44`). A design gap means nobody
+thought of it. A port regression means it *was* thought of, was working, and was
+lost in transit — which implies other things were lost the same way. That is why
+§13.3 exists: the same audit that found this found six more.
+
+Nothing else in `0002` departs from §5. The refresh-token lifecycle column is
+`revoked_at`; **`consumed_at` appears nowhere in this document and is not a
+valid name** — an audit on 2026-09-09 found zero occurrences. Briefs saying
+otherwise are wrong.
+
+### 13.2 Stale statements corrected in this document
+
+- Header: claimed no migrations existed, and named **RDS PostgreSQL 17** as the
+  database — superseded by the Lightsail decision of 2026-09-08.
+- §3: listed `cancellation_policy` among the `bigint` tables, which §10 drops.
+
+### 13.3 Gaps found but NOT fixed — they are outside the identity parcel
+
+Found by a donor-vs-doc audit on 2026-09-09; every donor line reference below
+was spot-verified against `1on1_sb/backend/src/main/resources/db/migration/`.
+These are real and will bite whoever writes §6–§8's migrations.
+
+**Incomplete excision of the cancellation engine.** §10 correctly notes that
+`session_booking` had a `NOT NULL` FK to the dropped `cancellation_policy`. Two
+more instances of the identical shape were missed:
+- `session_offering.cancellation_policy_id BIGINT NOT NULL REFERENCES
+  cancellation_policy(id)` — `V1__init.sql:416`. Same trap, one table over.
+- `refund.cancellation_id` (`V1__init.sql:651`) plus its FK to the dropped
+  `booking_cancellation`. This was the donor's one genuine circular dependency,
+  broken by a late `ALTER`, which is exactly the structure a table-by-table port
+  misses.
+- Relatedly, `ck_refund_reason` (§8) still permits `REQUESTER_CANCELLED` and
+  `PROVIDER_CANCELLED`, values only the dropped cancellation engine could
+  produce. §8 argues, about `ck_payment_method`, that "a constraint permitting
+  values the system cannot produce is a lie about the data." The same argument
+  applies here and has not been applied.
+
+**Invariants lost with their columns kept.** Both columns of each CHECK survive
+the port; only the CHECK was dropped, so the invariant is now unrepresentable in
+the schema:
+- `ck_offering_notice CHECK (min_notice_minutes >= 0 AND buffer_after_minutes
+  >= 0)` — `V1__init.sql:433-434`. Negative notice is currently legal.
+- `ck_avail_effective CHECK (effective_until IS NULL OR effective_until >=
+  effective_from)` — `V1__init.sql:464-465`. A rule ending before it begins is
+  currently legal.
+
+**Unindexed FK children, against §9's own rule.** Both donor indexes existed and
+were dropped without replacement:
+- `ix_avail_exc_provider` — `V1__init.sql:504-505`, a GiST index on
+  `availability_exception (provider_id, tstzrange(start_at, end_at, '[)'))`.
+  `availability_exception` has **no** entry in the §9 catalogue at all, and its
+  exclusion constraint is missing from it too, unlike its sibling on
+  `availability_rule`.
+- `ix_conv_participant_user` — `V1__init.sql:778-779`,
+  `(user_id) WHERE left_at IS NULL`. Note `conversation_participant.user_id` is
+  *not* a prefix of `pk_conversation_participant (conversation_id, user_id)` —
+  the same mistake §9 calls "the single most common social-schema indexing
+  mistake" when describing `follow`, caught there and repeated here.
+
+Deleting a user full-scans both tables while holding locks.
+
+**Idempotency and dedup keys dropped.** `message.client_msg_id` (`V1__init.sql:788`)
++ `uq_message_client_id UNIQUE (conversation_id, sender_id, client_msg_id)`
+(`:795`) was the send-idempotency key; with the PK also changed to
+server-generated `BIGINT IDENTITY`, the client can neither pre-assign an id nor
+deduplicate, so a retried send inserts twice. `conversation.direct_key`
+(`:753`) + `uq_conversation_direct` (`:759`) was the structural guarantee of one
+DM thread per user pair. §12 open question 2 keeps free DMs in scope, so this
+needs an answer before `conversation` is created.
+
+**Two tables are in scope but were never designed.** `booking_preferred_slot`
+and `booking_participant` appear in the §1 scope table, and `booking_participant`
+again in §11's migration ordering, but neither has DDL anywhere in this
+document. They must be designed before those migrations can be written.
+
+**`ix_booking_upcoming` is justified by a column that was dropped.** §9 explains
+it as feeding the reminder scheduler, but `reminder_sent_at`
+(`V1__init.sql:543`) did not survive the port, so the sweep has no idempotency
+marker and would re-send the same reminders on every pass.
