@@ -55,19 +55,39 @@ jobs:
       - name: Install Dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Run Hermetic Auth & Security Tests (109 tests)
+      # The step name used to assert "(109 tests)". Nothing enforced that count,
+      # so it was a claim that could only rot — and CLAUDE.md says 87. Same
+      # class of defect as the stale server.js header: a number in a comment
+      # that no code checks. If the count matters, assert it in the test script.
+      - name: Run Hermetic Auth & Security Tests
         run: pnpm --filter 1on1-backend test
 
   deploy-vercel:
     name: Deploy Frontend to Vercel
     needs: [test-frontend, test-backend]
-    if: github.ref == 'refs/heads/main' && github.event_name == 'push' && secrets.VERCEL_TOKEN != ''
+    # Only `github`, `needs`, `vars` and `inputs` are legal in a job-level `if`.
+    # The `secrets` context is NOT — referencing it here is a workflow PARSE
+    # error, which takes down the whole file rather than skipping one job. That
+    # is exactly what commit a3350fa did: every run from 2026-09-08 12:44 UTC
+    # onward failed before starting, so the test suites stopped running too and
+    # the runs showed up named ".github/workflows/ci-cd.yml" instead of the
+    # `name:` above — GitHub's tell for a file it could not parse.
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
     runs-on: ubuntu-latest
+    # Job-level `env` IS allowed to read `secrets`, and step-level `if` IS
+    # allowed to read `env`. Bouncing the secret through `env` is therefore the
+    # supported way to express "skip unless this secret exists" — the guard the
+    # original `if:` was reaching for, at the only altitude where it is legal.
+    env:
+      HAS_VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN != '' }}
     steps:
       - name: Checkout Code
         uses: actions/checkout@v4
 
       - name: Deploy to Vercel
+        # Fails CLOSED: an unset token skips the deploy instead of handing the
+        # action an empty credential and burning a red build on a config gap.
+        if: env.HAS_VERCEL_TOKEN == 'true'
         uses: amondnet/vercel-action@v25
         with:
           vercel-token: ${{ secrets.VERCEL_TOKEN }}
@@ -79,18 +99,61 @@ jobs:
   deploy-aws:
     name: Deploy Backend to AWS Lightsail
     needs: [test-frontend, test-backend]
-    if: github.ref == 'refs/heads/main' && github.event_name == 'push' && secrets.LIGHTSAIL_SSH_KEY != ''
+    # Same parse-error fix as deploy-vercel above: no `secrets` in a job `if`.
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
     runs-on: ubuntu-latest
+    env:
+      # The SSH key is the one secret with no hardcoded fallback, which makes it
+      # the right thing to gate on: no key means no deploy, full stop.
+      HAS_SSH_KEY: ${{ secrets.LIGHTSAIL_SSH_KEY != '' }}
+      # Resolved here rather than inline below so the fallback is visible in one
+      # place. NOTE the hazard this preserves deliberately: an unset HOST still
+      # falls back to a literal IP, so the deploy can never fail closed on host
+      # config. That is tracked as a finding, not fixed here — changing it
+      # changes deploy targeting and needs Teja's call.
+      TARGET_HOST: ${{ secrets.LIGHTSAIL_HOST || '3.111.117.195' }}
+      TARGET_USER: ${{ secrets.LIGHTSAIL_USER || 'ubuntu' }}
     steps:
       - name: Deploy via SSH to Lightsail VPS
+        # Fails closed: without the key this step is skipped, so a fork or a
+        # secret-less clone cannot half-run a deploy.
+        if: env.HAS_SSH_KEY == 'true'
         uses: appleboy/ssh-action@v1.0.3
         with:
-          host: ${{ secrets.LIGHTSAIL_HOST || '3.111.117.195' }}
-          username: ${{ secrets.LIGHTSAIL_USER || 'ubuntu' }}
+          host: ${{ env.TARGET_HOST }}
+          username: ${{ env.TARGET_USER }}
           key: ${{ secrets.LIGHTSAIL_SSH_KEY }}
           script: |
-            cd /home/ubuntu/1on1 || exit 1
+            # `set -e` is NOT this action's default — v1.0.3 dropped
+            # `script_stop` and upstream's own README says to add this line to
+            # get the behaviour back. Without it every command below ran
+            # independently, so a failed `git pull`, a lockfile mismatch or a
+            # failed migration were all ignored and the deploy carried on.
+            set -e
+            # `-o pipefail` so a failure inside any pipeline propagates too.
+            set -o pipefail
+            cd /home/ubuntu/1on1
             git pull origin main
             pnpm install --frozen-lockfile
             pnpm --filter 1on1-backend run migrate:up
-            pm2 restart 1on1-backend || pm2 start backend/src/server.js --name 1on1-backend
+            # Two changes here, both load-bearing:
+            #  * `--update-env` — a plain `pm2 restart` REUSES the environment
+            #    captured at first `pm2 start`, so editing /home/ubuntu/1on1/.env
+            #    and redeploying silently changed nothing. This is why a fix to
+            #    NODE_ENV on the box would not have taken effect.
+            #  * the `||` fallback is kept, but it is now the LAST command under
+            #    `set -e`, so its exit status is the step's status honestly —
+            #    previously it guaranteed exit 0 and the job went green even
+            #    when every command before it had failed.
+            pm2 restart 1on1-backend --update-env || pm2 start backend/src/server.js --name 1on1-backend --update-env
+            # Prove the process actually came back rather than trusting pm2's
+            # exit code: pm2 reports success for a process that starts and then
+            # crashes on import. `--retry-connrefused` covers the startup race.
+            sleep 5
+            curl -fsS --retry 5 --retry-delay 2 --retry-connrefused http://127.0.0.1:5000/api/health
+            # `pm2 save` writes the process list to disk so `pm2 resurrect` can
+            # restore it after a reboot. Without it the dump file is stale and a
+            # reboot brings the box up with nothing listening. This is only half
+            # the fix — `pm2 startup` must be run once on the box to install the
+            # systemd unit, and that is a production change awaiting approval.
+            pm2 save
