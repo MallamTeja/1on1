@@ -1,0 +1,329 @@
+/* ==========================================================================
+   Offerings manager — /offerings. Every class is prefixed of- so this sheet
+   can never collide with another page's on specificity. Tokens and ui-*
+   primitives come from index.css; only page layout lives here.
+   ========================================================================== */
+
+/* Page column — same width and rhythm as the profile page, so the two read as siblings. */
+.of-main {
+  /* Fills AppShell's content slot up to the cap below. */
+  width: 100%;
+  /* Matches .pf-main: a comfortable line length for cards of facts. */
+  max-width: 920px;
+  /* Centres the column when the shell is wider than the cap. */
+  margin: 0 auto;
+  /* Top breathing room under the top bar; bottom room so the last card isn't flush. */
+  padding: 32px 0 80px;
+  /* Stack header, form and list with one consistent gap. */
+  display: flex;
+  /* Vertical stack. */
+  flex-direction: column;
+  /* 4px-grid rhythm, same as .pf-main. */
+  gap: 24px;
+  /* Titles, requirements and error messages are user- or server-typed and
+     can hold unbroken strings (URLs, IDs). Inherited page-wide, so they wrap
+     inside their card instead of widening it past a 360px screen. break-word
+     leaves button labels whole. */
+  overflow-wrap: break-word;
+}
+
+/* Header row: title block left, primary action right. */
+.of-head {
+  /* Side by side on wide screens. */
+  display: flex;
+  /* Button aligns with the heading's baseline area, not the eyebrow under it. */
+  align-items: flex-start;
+  /* Pushes the button to the far edge. */
+  justify-content: space-between;
+  /* Keeps the button off the heading when the title wraps. */
+  gap: 16px;
+  /* Lets the button drop under the heading on narrow screens instead of squashing it. */
+  flex-wrap: wrap;
+}
+
+/* Page heading — the h2 display step reads as a section title inside the app shell. */
+.of-title {
+  /* Large but not landing-page large. */
+  font-size: var(--step-h2);
+  /* Small gap before the eyebrow line. */
+  margin-bottom: 6px;
+}
+
+/* ---- Create / edit form ---- */
+
+/* The form is a card in reading order, styled like the rest of the app's surfaces. */
+.of-form {
+  /* Card surface on the page ground. */
+  background: var(--surface);
+  /* Hairline border, the system's calendar gridline. */
+  border: 1px solid var(--line);
+  /* Same radius as the profile hero card. */
+  border-radius: var(--r-lg);
+  /* Inner spacing that matches the profile hero content. */
+  padding: 24px 28px;
+  /* Heading, grid, error and actions stack evenly. */
+  display: flex;
+  /* Vertical stack. */
+  flex-direction: column;
+  /* Space between the form's sections. */
+  gap: 20px;
+}
+
+/* The form's heading — a step below the page h1. */
+.of-form__title {
+  /* Section-title size from the type scale. */
+  font-size: var(--step-h3);
+}
+
+/* Two columns so short numeric fields sit in pairs instead of a long single file. */
+.of-form__grid {
+  /* Grid gives equal columns without per-field widths. */
+  display: grid;
+  /* minmax(0, 1fr) stops a long value from blowing out a column. */
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  /* Row gap a touch larger than column gap so fields group into pairs. */
+  gap: 18px 20px;
+}
+
+/* Long-text fields (title, description, requirements) take the full row. */
+.of-form__wide {
+  /* Span both columns. */
+  grid-column: 1 / -1;
+}
+
+/* ui-field__input is sized for one line; textareas need vertical padding and room to grow. */
+.of-form textarea.ui-field__input {
+  /* Text shouldn't touch the top border. */
+  padding: 12px 14px;
+  /* Users can enlarge a long description; horizontal resize would break the grid. */
+  resize: vertical;
+  /* Inherit the body's line height for readable paragraphs. */
+  line-height: 1.5;
+}
+
+/* A locked field (max participants for one-on-one) must look locked, not just ignore clicks. */
+.of-form .ui-field__input:disabled {
+  /* Sunken surface, the system's "not interactive" ground. */
+  background: var(--surface-2);
+  /* Dimmed ink so the value reads as fixed. */
+  color: var(--ink-3);
+  /* Pointer feedback matches the state. */
+  cursor: not-allowed;
+}
+
+/* Currency codes are uppercase by convention; this shows it while typing (the sent value is upper-cased too). */
+.of-upper {
+  /* Visual only; the JS normalises the actual value. */
+  text-transform: uppercase;
+}
+
+/* Submit and cancel sit together on the left, where the eye lands after the last field. */
+.of-form__actions {
+  /* Side by side. */
+  display: flex;
+  /* Space between the two buttons. */
+  gap: 10px;
+  /* Wraps rather than overflowing on very narrow screens. */
+  flex-wrap: wrap;
+}
+
+/* ---- Status messages (loading / empty / error / signed out) ---- */
+
+/* One quiet panel for every non-list state, so they all feel like the same system. */
+.of-state {
+  /* Stack text and the retry button. */
+  display: flex;
+  /* Vertical stack. */
+  flex-direction: column;
+  /* Retry button hugs the left rather than stretching full width. */
+  align-items: flex-start;
+  /* Space between message and button. */
+  gap: 12px;
+  /* Generous padding: these panels are the whole page content when shown. */
+  padding: 28px;
+  /* Dashed border signals "nothing here yet" rather than a real card. */
+  border: 1px dashed var(--line);
+  /* Same radius as the cards it stands in for. */
+  border-radius: var(--r-lg);
+  /* Secondary ink: informative, not alarming. */
+  color: var(--ink-2);
+}
+
+/* ---- Offering list ---- */
+
+/* The list itself — only spacing; index.css already strips bullets. */
+.of-list {
+  /* Stack the cards. */
+  display: flex;
+  /* Vertical stack. */
+  flex-direction: column;
+  /* Separates cards without heavy borders between them. */
+  gap: 12px;
+}
+
+/* One offering: facts on the left, actions on the right, error underneath. */
+.of-card {
+  /* Grid so the error row can span under both columns. */
+  display: grid;
+  /* Facts take the remaining width; actions size to their buttons. */
+  grid-template-columns: minmax(0, 1fr) auto;
+  /* Vertically centres the action buttons against the facts block. */
+  align-items: center;
+  /* Space between the two columns and the error row. */
+  gap: 12px 20px;
+  /* Inner spacing. */
+  padding: 18px 20px;
+  /* Card surface. */
+  background: var(--surface);
+  /* Hairline border. */
+  border: 1px solid var(--line);
+  /* Tighter than the form card; these are list rows. */
+  border-radius: var(--r-md);
+}
+
+/* Archived offerings stay listed for history but clearly read as retired. */
+.of-card--archived {
+  /* Sunken ground, same as a muted slot block. */
+  background: var(--surface-2);
+}
+
+/* Dim the archived card's text without dimming its focus ring or alert. */
+.of-card--archived .of-card__body {
+  /* Readable but visibly secondary. */
+  opacity: 0.7;
+}
+
+/* Facts column. */
+.of-card__body {
+  /* Lets long titles wrap instead of pushing the actions off-card. */
+  min-width: 0;
+  /* Headline above the facts row. */
+  display: flex;
+  /* Vertical stack. */
+  flex-direction: column;
+  /* Small gap between headline and facts. */
+  gap: 8px;
+}
+
+/* Title and status pill on one line. */
+.of-card__top {
+  /* Side by side. */
+  display: flex;
+  /* Pill centres against the title's first line. */
+  align-items: center;
+  /* Space between title and pill. */
+  gap: 10px;
+  /* A long title pushes the pill to the next line instead of squashing. */
+  flex-wrap: wrap;
+}
+
+/* Offering title — body font at title size, so a long list doesn't shout. */
+.of-card__title {
+  /* Title step from the type scale. */
+  font-size: var(--step-title);
+  /* The display face is for page headings; card titles use the body face like slot titles do. */
+  font-family: var(--body);
+  /* Semi-bold, matching .ui-slot__title. */
+  font-weight: 600;
+  /* Undo the display face's stretch inherited from the h2 reset. */
+  font-stretch: 100%;
+  /* Slightly looser than headings for small text. */
+  line-height: 1.3;
+  /* A pasted URL-like title can't overflow the card. */
+  overflow-wrap: anywhere;
+}
+
+/* Format · duration · price · bookings, scanned left to right. */
+.of-card__meta {
+  /* Inline items with even gaps. */
+  display: flex;
+  /* Price pill centres with the plain-text items. */
+  align-items: center;
+  /* Even spacing between facts. */
+  gap: 8px 14px;
+  /* Wraps to two lines on narrow screens instead of overflowing. */
+  flex-wrap: wrap;
+  /* Small step: these are supporting facts. */
+  font-size: var(--step-small);
+  /* Secondary ink. */
+  color: var(--ink-2);
+}
+
+/* Action buttons, right-aligned. */
+.of-card__actions {
+  /* Side by side. */
+  display: flex;
+  /* Space between buttons. */
+  gap: 8px;
+  /* Wrap rather than overflow if all three show on a narrow card. */
+  flex-wrap: wrap;
+  /* Right edge on wide screens. */
+  justify-content: flex-end;
+}
+
+/* The row's failure message spans the full card width under both columns. */
+.of-card__error {
+  /* Both grid columns. */
+  grid-column: 1 / -1;
+}
+
+/* ui-btn has no disabled style; in-flight buttons must visibly stop looking clickable. */
+.of-main .ui-btn:disabled {
+  /* Faded, but still legible. */
+  opacity: 0.55;
+  /* Pointer feedback matches the state. */
+  cursor: not-allowed;
+}
+
+/* ---- Phones ---- */
+
+/* Shared phone breakpoint (was 720), so the layout switches on the same line
+   as the phone type tokens and the bottom nav. */
+@media (max-width: 767.98px) {
+  /* Less top padding — the top bar already takes space. */
+  .of-main {
+    /* Tighter vertical rhythm on small screens. */
+    padding: 20px 0 64px;
+  }
+
+  /* One column: two numeric fields side by side are too narrow to tap. */
+  .of-form__grid {
+    /* Single column. */
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* The form card loses some side padding to give fields more width. */
+  .of-form {
+    /* Narrower inner spacing. */
+    padding: 20px;
+  }
+
+  /* Card stacks: facts, then actions, then any error. */
+  .of-card {
+    /* Single column. */
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* Actions start at the left once they sit under the facts. */
+  .of-card__actions {
+    /* Left-aligned under the text. */
+    justify-content: flex-start;
+  }
+}
+
+/* 1on1: one availability row (day/start/end/remove, or an exception's fields). */
+.of-avail-row {
+  /* Wraps on phones instead of overflowing the card. */
+  display: flex;
+  flex-wrap: wrap;
+  /* Same gap as the form's action buttons. */
+  gap: 10px;
+  /* Inputs and the Remove button line up on their centres. */
+  align-items: center;
+}
+
+/* 1on1: inputs share the row; min-width 0 stops native pickers forcing overflow. */
+.of-avail-row .ui-field__input {
+  flex: 1 1 120px;
+  min-width: 0;
+}

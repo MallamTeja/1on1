@@ -1,0 +1,481 @@
+/* ==========================================================================
+   /sessions page + the shared booking action controls. Namespaced .ss-.
+   Renders inside AppShell's middle column (components/appShell.css). The
+   Dashboard imports this file too, via BookingActions.
+   ========================================================================== */
+
+/* Page column: same vertical rhythm as .dc-main / .db-feed so pages match. */
+.ss-main {
+  /* Column stack: header, controls, list. */
+  display: flex;
+  flex-direction: column;
+  /* Matches the other pages' 16px section gap. */
+  gap: 16px;
+  /* Lets long titles shrink inside the grid column instead of overflowing it. */
+  min-width: 0;
+}
+
+/* Title over its one-line explainer. */
+.ss-head {
+  /* Stacked, like .dc-head. */
+  display: flex;
+  flex-direction: column;
+  /* Tight pairing: the label belongs to the title. */
+  gap: 4px;
+}
+
+/* Same size as the Discover and Feed titles. */
+.ss-title {
+  /* Page-title size used across signed-in pages. */
+  font-size: 1.75rem;
+}
+
+/* Tab toggle and status filter on one line, wrapping on narrow screens. */
+.ss-controls {
+  /* Row with wrap so phones stack them. */
+  display: flex;
+  flex-wrap: wrap;
+  /* Bottom-align the toggle with the select (the select has a label above). */
+  align-items: flex-end;
+  /* Space between the two controls. */
+  gap: 12px 16px;
+}
+
+/* Segmented control: two buttons in one bordered pill. */
+.ss-seg {
+  /* Buttons side by side. */
+  display: inline-flex;
+  /* Hairline frame, same as other surfaces. */
+  border: 1px solid var(--line);
+  /* Pill shape, matching the chips elsewhere. */
+  border-radius: 999px;
+  /* White behind the unselected half. */
+  background: var(--surface);
+  /* Small inset so the selected fill doesn't touch the border. */
+  padding: 3px;
+}
+
+/* One half of the segmented control. */
+.ss-seg__btn {
+  /* Native button reset — the pill frame is the visual. */
+  border: 0;
+  background: transparent;
+  /* Pill inside the pill. */
+  border-radius: 999px;
+  /* ≥40px tall target on desktop; bumped to 44 on touch below. */
+  min-height: 40px;
+  /* Room for the label. */
+  padding: 0 16px;
+  /* Secondary text until selected. */
+  font-size: var(--step-small);
+  font-weight: 500;
+  color: var(--ink-2);
+  /* It's clickable. */
+  cursor: pointer;
+  /* Soft state change, same timing as other controls. */
+  transition: background 130ms ease, color 130ms ease;
+}
+
+/* Selected half: spruce fill, driven by aria-pressed so state and look can't drift. */
+.ss-seg__btn[aria-pressed="true"] {
+  /* Brand fill marks the active side. */
+  background: var(--spruce);
+  /* Light text on the dark fill. */
+  color: var(--on-dark);
+}
+
+/* Visible focus ring for keyboard users. */
+.ss-seg__btn:focus-visible {
+  /* Offset ring stays visible on both fills. */
+  outline: 2px solid var(--spruce);
+  outline-offset: 2px;
+}
+
+/* Status filter: label stacked over the select. */
+.ss-filter {
+  /* Label above control. */
+  display: flex;
+  flex-direction: column;
+  /* Label-to-field spacing like .ui-field. */
+  gap: 6px;
+  /* Wide enough for "New time proposed". */
+  min-width: 200px;
+}
+
+/* The bookings list: plain stacked rows, no bullets. */
+.ss-list {
+  /* Strip list chrome; the slot blocks are the visual. */
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  /* Stack rows. */
+  display: flex;
+  flex-direction: column;
+  /* Breathing room between bookings. */
+  gap: 12px;
+}
+
+/* One booking: its slot block plus an optional detail panel. */
+.ss-row {
+  /* Stack the block over its panel. */
+  display: flex;
+  flex-direction: column;
+  /* Panel sits close to the row it belongs to. */
+  gap: 8px;
+}
+
+/* Expanded detail: an indented card so it reads as part of the row above. */
+.ss-detail {
+  /* Stack facts, notes, actions. */
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  /* Card surface. */
+  padding: 16px 18px;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+}
+
+/* Fact pairs in a responsive grid: as many columns as fit. */
+.ss-facts {
+  /* Auto-fit keeps 1 column on phones and 3-4 on desktop without media queries. */
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 12px 20px;
+  /* dl has a default margin. */
+  margin: 0;
+}
+
+/* dd defaults to a 40px indent we don't want. */
+.ss-facts dd {
+  /* Flush with its label. */
+  margin: 2px 0 0;
+  /* Body size for values. */
+  font-size: var(--step-body);
+}
+
+/* A labelled note or list block inside the detail. */
+.ss-note {
+  /* Label over body. */
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  /* Notes are prose: comfortable line height. */
+  line-height: 1.55;
+  /* Secondary ink for user-written text. */
+  color: var(--ink-2);
+  /* Long words / URLs in notes must not break the layout. */
+  overflow-wrap: anywhere;
+  /* W3: user-written prose stays ≤ ~70ch even in the wide pinned panel. */
+  max-width: var(--measure);
+}
+
+/* Ranked preferred times. */
+.ss-slots {
+  /* Keep the numbers: rank is the meaning. */
+  margin: 0;
+  padding-left: 20px;
+}
+
+/* Quiet secondary text. */
+.ss-muted {
+  /* Tertiary ink, same as hints. */
+  color: var(--ink-3);
+}
+
+/* Deep-linked booking pinned above the list. */
+.ss-selected {
+  /* Lets the close button sit top-right over the panel. */
+  position: relative;
+}
+
+/* Close for the pinned panel. */
+.ss-selected__close {
+  /* Pinned to the panel corner so it doesn't push content down. */
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  /* Above the panel's own content. */
+  z-index: 1;
+}
+
+/* Empty / error block. */
+.ss-empty {
+  /* Centered column of text + action. */
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  /* Dashed frame = "nothing here yet", same idiom as .db-card--empty. */
+  padding: 22px;
+  border: 1px dashed var(--line);
+  border-radius: var(--r-md);
+}
+
+/* Headline of the empty / error block. */
+.ss-empty__title {
+  /* Title weight so the state is obvious at a glance. */
+  font-size: var(--step-title);
+  font-weight: 600;
+}
+
+/* Placeholder rows while loading. */
+.ss-skeleton {
+  /* Same stack as the real list so nothing jumps. */
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* One placeholder row, roughly a slot block's height. */
+.ss-skeleton__row {
+  /* Approximates a two-line slot block. */
+  height: 76px;
+  border-radius: var(--r-md);
+  /* Sunk ground reads as "not loaded yet". */
+  background: var(--ground-sunk);
+  /* Gentle pulse; disabled below for reduced motion. */
+  animation: ss-pulse 1.2s ease-in-out infinite alternate;
+}
+
+/* Pulse between two opacities — cheap, compositor-only. */
+@keyframes ss-pulse {
+  /* Start dimmer. */
+  from {
+    opacity: 0.55;
+  }
+  /* End full. */
+  to {
+    opacity: 1;
+  }
+}
+
+/* Respect users who asked the OS for less motion. */
+@media (prefers-reduced-motion: reduce) {
+  /* Static placeholder instead of a pulse. */
+  .ss-skeleton__row {
+    animation: none;
+  }
+}
+
+/* Pager row. */
+.ss-pager {
+  /* Prev · page x of y · Next. */
+  display: flex;
+  /* Two 44px buttons plus "Page 12 of 30" can exceed a 328px column; wrap rather than overflow. */
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+/* Session titles come from the offering and can be one long word or a pasted
+   URL. SlotBlock's shared .ui-slot (index.css, peer 3) clips them with
+   overflow:hidden; scoped here so the fix doesn't touch other pages' slots. */
+.ss-main .ui-slot__body {
+  /* A flex child won't shrink below its longest word without this. */
+  min-width: 0;
+}
+
+/* The title line inside each session row. */
+.ss-main .ui-slot__title {
+  /* Wraps the long word instead of being cut off at the card edge. */
+  overflow-wrap: anywhere;
+}
+
+/* ---- Shared action controls (BookingActions) ---------------------------- */
+
+/* Picker, buttons, inline forms and error, stacked. */
+.ss-actions {
+  /* Vertical stack so inline forms open below the buttons. */
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* A row of buttons that wraps rather than overflowing a narrow card. */
+.ss-actions__row {
+  /* Wrap keeps the Dashboard's narrow aside tidy. */
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* "Accept at" slot picker. */
+.ss-actions__pick {
+  /* Label over select. */
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  /* Readable without stretching across the whole panel. */
+  max-width: 320px;
+}
+
+/* Inline reject / reschedule form. */
+.ss-form {
+  /* Label, field, hint, buttons. */
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  /* Indented with a clay edge: an unsent change, like a pending slot. */
+  padding: 12px 14px;
+  border-left: 3px solid var(--clay);
+  border-radius: var(--r-sm);
+  background: var(--surface);
+}
+
+/* Reason textarea: ui-field__input sets a single-line min-height. */
+.ss-form__text {
+  /* Room for a sentence or two. */
+  min-height: 72px;
+  /* Vertical padding the single-line input style lacks. */
+  padding-top: 10px;
+  padding-bottom: 10px;
+  /* Only vertical resize, so it can't break the card width. */
+  resize: vertical;
+}
+
+/* Failure text: brick, the system's "something went wrong" colour. */
+.ss-error {
+  /* Small, but coloured so it's not missed. */
+  font-size: var(--step-small);
+  color: var(--brick);
+}
+
+/* ---- Wave 7: reviews ---------------------------------------------------- */
+
+/* The star group: a fieldset only for its a11y grouping, so drop the chrome. */
+.ss-stars {
+  /* Browser default border/padding would box the stars in. */
+  border: 0;
+  padding: 0;
+  margin: 0;
+  /* Fieldsets refuse to shrink below their content by default. */
+  min-width: 0;
+}
+
+/* Five stars in a row under the legend. */
+.ss-stars__row {
+  display: flex;
+  gap: 4px;
+  /* 4px under the legend, on the 4pt grid. */
+  margin-top: var(--space-1, 4px);
+}
+
+/* One star = one radio's label; sized to the touch floor so it's easy to hit. */
+.ss-star {
+  /* Centres the 24px glyph inside the 44px target. */
+  display: inline-grid;
+  place-items: center;
+  width: var(--tap, 44px);
+  height: var(--tap, 44px);
+  /* Rounded so the focus ring hugs the star, not a square. */
+  border-radius: var(--r-sm);
+  /* Unchosen stars sit back in the line colour. */
+  color: var(--line);
+  /* It is clickable; say so. */
+  cursor: pointer;
+}
+
+/* Chosen stars (and every one before) in the clay accent the profile rating uses. */
+.ss-star.is-on,
+.ss-stars-static .is-on {
+  color: var(--clay);
+}
+
+/* The radio is visually hidden, so its keyboard focus is drawn on the label. */
+.ss-star:has(:focus-visible) {
+  /* Same ring as the global :focus-visible rule in index.css. */
+  outline: 2px solid var(--spruce);
+  outline-offset: 2px;
+}
+
+/* Read-only stars of an existing review: a compact row, no targets. */
+.ss-stars-static {
+  display: flex;
+  gap: 2px;
+  /* Unlit stars recede, like the form's unchosen ones. */
+  color: var(--line);
+}
+
+/* The viewer's own review text. */
+.ss-review__body {
+  /* Keeps the reviewer's own line breaks. */
+  white-space: pre-line;
+}
+
+/* Post-submit confirmation: spruce tint reads as "done", unlike the clay notice. */
+.ss-thanks {
+  /* Same inset as the form it replaces, so the panel doesn't jump much. */
+  padding: 12px 14px;
+  border-radius: var(--r-sm);
+  background: var(--spruce-tint);
+  color: var(--spruce);
+  font-weight: 600;
+}
+
+/* ---- Responsive --------------------------------------------------------- */
+
+/* Touch targets: 44px minimum below the shared W2 tablet breakpoint (was 720px,
+   which left 721-767px at mouse sizes). */
+@media (max-width: 767.98px) {
+  /* Toggle halves were 40px for a mouse. */
+  .ss-seg__btn {
+    /* The shared touch floor from index.css. */
+    min-height: var(--tap);
+  }
+
+  /* The profile link in a detail's facts is a bare 20px-tall text link.
+     Grow its hit area with padding, then give the space back with an equal
+     negative margin so the fact grid's rhythm doesn't change. */
+  .ss-facts a {
+    /* Padding only applies vertically to block-ish boxes. */
+    display: inline-block;
+    /* 20px line + 2x12 ≥ the 44px floor. */
+    padding-block: 12px;
+    /* Cancels the padding's effect on the surrounding layout. */
+    margin-block: -12px;
+  }
+}
+
+/* Below the tablet breakpoint the pinned panel's absolute Close button sat on
+   top of the slot title, which runs the full width of a phone column. */
+@media (max-width: 767.98px) {
+  /* Back in the flow, on its own row above the detail it closes. */
+  .ss-selected__close {
+    /* In flow: the title below no longer runs under it. */
+    position: static;
+    /* A block-level box, so the auto margin below can push it right. */
+    display: flex;
+    /* Only as wide as its label. */
+    width: fit-content;
+    /* Right-aligned, where people look for Close. */
+    margin-left: auto;
+    /* 8px before the panel content, 4pt grid. */
+    margin-bottom: var(--space-2);
+  }
+}
+
+/* Phones: full-width controls and buttons (shared W2 phone breakpoint, was 560px). */
+@media (max-width: 479.98px) {
+  /* The toggle spans the width so both labels fit. */
+  .ss-seg {
+    width: 100%;
+  }
+
+  /* Each half takes an equal share. */
+  .ss-seg__btn {
+    flex: 1;
+  }
+
+  /* Filter spans the width under the toggle. */
+  .ss-filter {
+    width: 100%;
+  }
+
+  /* Equal-width buttons are easier to hit than a ragged row. */
+  .ss-actions__row .ui-btn {
+    flex: 1;
+  }
+}

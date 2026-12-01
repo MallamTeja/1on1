@@ -182,11 +182,12 @@ export default function Register() {
           </p>
         ) : null}
 
+        {/* neutral sample name, not a real person's */}
         <TextField
           id="reg-name"
           label="Full name"
           autoComplete="name"
-          placeholder="Tej Mallam"
+          placeholder="Sara Safari"
           maxLength={LIMITS.fullNameMax}
           value={values.fullName}
           error={errors.fullName}

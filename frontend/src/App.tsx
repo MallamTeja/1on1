@@ -26,6 +26,19 @@ const Profile = lazy(() => import("./pages/Profile"));
 const Search = lazy(() => import("./pages/Search"));
 // The timeline (wave 3): own + followed posts, keyset-paged.
 const Feed = lazy(() => import("./pages/Feed"));
+// The notification tray (wave 4); a feature folder page, as in 1on1_sb.
+const NotificationsPage = lazy(() => import("./features/notifications/NotificationsPage"));
+// The meeting room (wave 5). Lazy matters most here: WebRTC + socket.io-client
+// are the heaviest code in the app and only a call needs them.
+const MeetingRoom = lazy(() => import("./features/meeting/MeetingRoom"));
+// Direct messages (wave 6): inbox + thread; its own chunk.
+const MessagesPage = lazy(() => import("./features/messages/MessagesPage"));
+// peer1:wave4 begin (1 of 2: lazy pages) — sessions wave.
+// Provider's offerings + weekly availability editor; own chunk, signed-in only.
+const OfferingsPage = lazy(() => import("./features/offerings/OfferingsPage"));
+// Booking inbox for both sides (?side=provider|requester&status&page&booking).
+const SessionsPage = lazy(() => import("./features/sessions/SessionsPage"));
+// peer1:wave4 end
 // Layout route that admits only signed-in users; named export (auth parcel).
 import { RequireAuth } from "./components/RequireAuth";
 // Catches a render crash so one broken page shows a recovery card, not a blank tab.
@@ -72,7 +85,7 @@ function DelayedFallback() {
 }
 
 // The ported routes so far. The catch-all still sends everything else home:
-// /sessions, /notifications, /offerings and the meeting room
+// /sessions, /offerings (peer 1, wave 4)
 // arrive with later waves.
 export default function App() {
   // Read here so the ErrorBoundary below can be keyed on it.
@@ -124,6 +137,22 @@ export default function App() {
           <Route path="/search" element={<Search />} />
           {/* Guarded: GET /api/feed is auth-only (it is "people I follow"). */}
           <Route path="/feed" element={<Feed />} />
+          {/* Guarded: every /api/notifications route is the caller's own inbox. */}
+          <Route path="/notifications" element={<NotificationsPage />} />
+          {/* Guarded: only the booking's two parties may enter (REST and socket
+            * both re-check membership; the guard just avoids a pointless 401). */}
+          <Route path="/meeting/:meetingId" element={<MeetingRoom />} />
+          {/* Guarded: every /api/conversations route is participant-only.
+            * /with/:userId opens (get-or-create) a thread and redirects to it,
+            * so a Profile "Message" button can be a plain link. */}
+          <Route path="/messages" element={<MessagesPage />} />
+          <Route path="/messages/with/:userId" element={<MessagesPage />} />
+          <Route path="/messages/:conversationId" element={<MessagesPage />} />
+          {/* peer1:wave4 begin (2 of 2: routes) — guarded: every offering
+            * write and every booking read needs a session. */}
+          <Route path="/offerings" element={<OfferingsPage />} />
+          <Route path="/sessions" element={<SessionsPage />} />
+          {/* peer1:wave4 end */}
         </Route>
         {/* `replace` keeps the bad URL out of the history stack, so Back from
           * here returns to wherever the user actually came from instead of

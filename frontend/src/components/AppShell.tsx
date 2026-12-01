@@ -1,4 +1,4 @@
-// useEffect is gone with the unread-count fetch (see unreadCount below).
+// useState for the search box and logout lock; the bell's polling lives in useUnreadCount.
 import { useState } from "react";
 import type { ReactNode } from "react";
 import { Link, NavLink, useNavigate, useSearchParams } from "react-router-dom";
@@ -10,6 +10,10 @@ import { useAuth } from "../lib/auth";
 // From usersApi, not lib/api: 1on1's api.ts exports only the auth calls, and
 // initialsOf lives beside the profile types instead of in lib/types.ts.
 import { initialsOf, logout } from "../lib/usersApi";
+// The bell number: polled, paused on hidden tabs (realtime seam inside).
+import { useUnreadCount } from "../lib/notificationsApi";
+// The Messages number: unread DMs, polled the same way (wave 6).
+import { useDmUnreadCount } from "../lib/messagesApi";
 import {
   IconBell,
   IconCalendar,
@@ -40,8 +44,9 @@ type NavEntry = {
    * every signed-in page showed as if they were real. Notifications has a real
    * endpoint, so it reads from it; Sessions has no count endpoint yet (booking
    * is still being built), so it carries no badge rather than a made-up one.
+   * Since wave 6 it names WHICH count: the bell's, or unread direct messages.
    */
-  showsUnread?: boolean;
+  showsUnread?: "notifications" | "messages";
   /**
    * The entry goes to the same route as the top bar's search field (/search),
    * so below 480px, where the bottom nav can only fit five readable labels,
@@ -57,14 +62,12 @@ const NAV: NavEntry[] = [
   { icon: IconCompass, label: "Feed", to: "/feed" },
   // dupOfSearch: the top-bar search submits to this same /search route.
   { icon: IconSearch, label: "Discover", to: "/search", dupOfSearch: true },
-  // No `to` until the Offerings/Sessions/Bookings wave ports SessionsPage.
-  { icon: IconCalendar, label: "Sessions" },
-  // No `to` on purpose: the backend has no direct-messages endpoint, so this
-  // stays a disabled entry rather than a link to a page that can't work.
-  { icon: IconMessage, label: "Messages" },
-  // No `to` until the Notifications wave ports the tray; showsUnread stays so
-  // the badge lights up the day both the route and the count endpoint land.
-  { icon: IconBell, label: "Notifications", showsUnread: true },
+  // Peer 1's bookings page (wave 4); this is the link only.
+  { icon: IconCalendar, label: "Sessions", to: "/sessions" },
+  // Direct messages (wave 6); badge = unread messages.
+  { icon: IconMessage, label: "Messages", to: "/messages", showsUnread: "messages" },
+  // The tray (wave 4); its entry carries the unread badge.
+  { icon: IconBell, label: "Notifications", to: "/notifications", showsUnread: "notifications" },
   { icon: IconUser, label: "Profile", to: "/profile" },
 ];
 
@@ -86,11 +89,11 @@ export function AppShell({
   // Disables the logout button so a double click can't fire two requests.
   const [loggingOut, setLoggingOut] = useState(false);
 
-  // The unread badge count. Fixed at 0 this wave: GET
-  // /api/notifications/unread-count arrives with the Notifications wave, and a
-  // badge must never show a number the server did not send. Restore the donor's
-  // fetch + "notifications:changed" listener effect when that endpoint exists.
-  const unreadCount = 0;
+  // The unread badge count, from the server only (never a guess). Polled while
+  // the tab is visible, refreshed on focus and when the tray changes read state.
+  const unreadCount = useUnreadCount(Boolean(user));
+  // Unread direct messages for the Messages entry.
+  const dmUnreadCount = useDmUnreadCount(Boolean(user));
 
   /**
    * Revoke the refresh-token family server-side, then forget the session
@@ -148,9 +151,22 @@ export function AppShell({
         </form>
 
         <div className="app-top__right">
-          {/* The "Ask the assistant" button and the bell link are left out
-              this wave: the assistant is parked, and /notifications has no
-              route until the Notifications wave. */}
+          {/* "Ask the assistant" stays out: the assistant is parked. */}
+          {/* A link, not a button: it goes somewhere (the tray), so it gets
+              link semantics, middle-click and open-in-new-tab. app-top__dup
+              hides it below 768px, where the bottom nav carries the badge. */}
+          <Link to="/notifications" className="app-icon-btn app-top__dup">
+            <IconBell size={19} />
+            {/* The dot only when something is actually unread. */}
+            {unreadCount > 0 ? <span className="app-icon-btn__dot" /> : null}
+            {/* The spoken name carries the number the dot only hints at. */}
+            <span className="ui-visually-hidden">
+              {unreadCount > 0 ? `Notifications, ${unreadCount} unread` : "Notifications"}
+            </span>
+            {/* No visible number here (the donor's dot-only design): the
+                rail's Notifications entry shows the count, and a badge in
+                this 44px button wraps under the icon. */}
+          </Link>
           <Link
             to="/profile"
             // Duplicate of the bottom nav's Profile below 768px (see app-top__dup).
@@ -179,8 +195,9 @@ export function AppShell({
         <nav className="app-rail" aria-label="Main">
           <ul className="app-nav">
             {NAV.map(({ icon: Glyph, label, to, showsUnread, dupOfSearch }) => {
-              const badge =
-                showsUnread && unreadCount > 0 ? String(unreadCount) : null;
+              // Which number this entry shows, if any.
+              const n = showsUnread === "messages" ? dmUnreadCount : showsUnread === "notifications" ? unreadCount : 0;
+              const badge = n > 0 ? String(n) : null;
               // The <li> is the flex item of the bottom nav, so the slot
               // classes live here: sizing an <a> inside it can't stop a slot
               // from growing to its label, and hiding the <a> alone would
@@ -205,7 +222,8 @@ export function AppShell({
                         `app-nav__item${isActive ? " app-nav__item--on" : ""}`
                       }
                       to={to}
-                      end
+                      // Exact match, except Messages: /messages/:id is still "Messages".
+                      end={to !== "/messages"}
                       // Hover hint for the icon-only rail; the hidden label
                       // already gives screen readers the same name.
                       title={label}
@@ -264,7 +282,8 @@ export function AppShell({
             <p className="app-rail__meta">
               {/* Plain text, not the donor's Link to /offerings: that page lands
                   with the Offerings/Sessions/Bookings wave. */}
-              Publishing availability arrives soon.
+              {/* Peer 1's offerings manager (wave 4) — restores the donor link. */}
+              <Link to="/offerings">Publish availability</Link>
             </p>
           </div>
         </nav>

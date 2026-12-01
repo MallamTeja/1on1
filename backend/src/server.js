@@ -4,23 +4,19 @@
  * =============================================================================
  *
  * WHAT THIS FILE IS
- *   This is the entry point of the Node.js/Express HTTP server — the first
- *   backend file Node executes. It is a BOOTSTRAP and nothing more: it builds
- *   an Express application, installs three pieces of middleware (cors, the JSON
- *   body parser, cookie-parser), registers the health-check route inline,
- *   mounts the two auth routers, terminates the chain with the 404 + error
- *   handlers, and opens a TCP socket.
+ *   The entry point of the Node.js/Express 5 HTTP server — the first backend
+ *   file Node executes. It is a BOOTSTRAP and nothing more: it loads the
+ *   repo-root .env (./config/loadEnv.js, Node's built-in process.loadEnvFile —
+ *   no dotenv), installs the middleware (cors, the JSON body parser,
+ *   cookie-parser), registers /api/health inline, mounts the feature routers,
+ *   terminates the chain with the 404 + error handlers, opens the TCP socket,
+ *   and attaches Socket.IO to that same http.Server.
  *
- *   It is NOT the only backend file with logic in it, and it has not been since
- *   the auth pass landed. There are 17 modules under backend/src — config/,
- *   db/, lib/, middleware/, repositories/, routes/, services/ — and every
- *   behaviour worth testing lives in one of those, not here. This header
- *   claimed the opposite ("the ONLY backend file with logic in it", "registers
- *   a single health-check route") until 2026-09-09; both claims had been false
- *   for days, which is exactly how a comment stops being documentation and
- *   starts being misinformation. If you are about to write an `if` in this
- *   file, it belongs in a router or a middleware instead — that rule is what
- *   keeps this description true.
+ *   Every behaviour worth testing lives under backend/src — config/, db/,
+ *   lib/, middleware/, realtime/, repositories/, routes/, services/ — not
+ *   here. If you are about to write an `if` in this file, it belongs in a
+ *   router or a middleware instead; that rule is what keeps this header true.
+ *   (Header last re-verified against the code 2026-12-01.)
  *
  * WHEN IT RUNS / WHAT STARTS IT
  *   From the repo root you run:
@@ -37,49 +33,36 @@
  *   In production you would instead run `pnpm start` -> `node src/server.js`,
  *   with no watcher.
  *
- * WHAT IT EXPOSES
- *       GET  /api/health                 200 {"status":"ok", ...}
- *       POST /api/auth/register          201 AuthResponse   409 email taken
- *       POST /api/auth/login             200 AuthResponse   401 bad credentials
- *       POST /api/auth/refresh           200 AuthResponse   401 no/stale cookie
- *       POST /api/auth/logout            204
- *       GET  /api/auth/me                200 UserResponse   401 without a token
- *       GET  /api/auth/google            302 -> accounts.google.com
- *       GET  /api/auth/google/callback   302 -> the frontend, session cookie set
- *   The Vite dev server (frontend, port 3000) proxies any request beginning
- *   with /api to http://localhost:5000, so the browser can call "/api/health"
- *   on its own origin and still reach this server. See frontend/vite.config.js.
+ * WHAT IT EXPOSES (mounted below; each router documents its own routes)
+ *       GET  /api/health                     inline, 200 {"status":"ok", ...}
+ *       /api/auth, /api/auth/google          email+password and Google sign-in
+ *       /api/users, /api/feed, /api/posts    profiles, follow, search, feed, posts
+ *       /api/notifications                   the bell
+ *       /api/meetings  + Socket.IO           meeting room (REST + signaling)
+ *       /api/conversations + Socket.IO       1:1 direct messages
+ *       /api/offerings, /api/availability,
+ *       /api/users/:providerId/offerings,
+ *       /api (bookings, reviews)             sessions: offerings, booking, mock payment
+ *   The Vite dev server (frontend, port 3000) proxies /api to
+ *   http://localhost:5000, so the browser calls "/api/..." on its own origin.
  *
- * WHAT IT DOES *NOT* DO YET
- *   No real database *yet* — user records still live in an in-memory Map that
- *   is wiped on every restart. The reason has changed, so do not re-read the
- *   old one: the engine is no longer an open question. PostgreSQL was settled
- *   (docs/decisions/2026-09-08-postgresql-engine-settled-hosting-reopened.md)
- *   and so was hosting — an AWS Lightsail VPS running Node and Postgres
- *   co-located (docs/decisions/2026-09-08-hosting-settled-lightsail-vps-and-vercel.md).
- *   What is missing is only the data layer itself: the pg-backed repository and
- *   the migrations under backend/migrations/. Everything persistence-related is
- *   funnelled through src/repositories/ so that swapping it out is one file.
- *   Also missing: structured logging, rate limiting, graceful shutdown.
+ * PERSISTENCE
+ *   Every store sits behind src/repositories/*.js, switched by one variable,
+ *   USER_REPOSITORY: 'pg' (PostgreSQL via backend/migrations/) or 'memory'
+ *   (test doubles that refuse to load when NODE_ENV=production). PRODUCTION
+ *   RUNS 'pg' on PostgreSQL 19, co-located on the Lightsail box (since
+ *   2026-12-01). An earlier version of this header said prod ran the
+ *   in-memory store; that stopped being true and is why it was rewritten.
+ *
+ * PRODUCTION
+ *   pm2 process `1on1-backend` on the Lightsail box, Node 26, behind the Vercel
+ *   rewrite https://open1on1.vercel.app/api/*. Open items (TLS via Caddy,
+ *   NODE_ENV, backups) are tracked in docs/deployment/16-production-hardening-plan.md
+ *   and docs/deployment/17-tls-caddy-runbook.md — not here, so this comment
+ *   cannot go stale when they change.
+ *
+ *   Not yet built: structured logging, rate limiting, graceful shutdown.
  *   Full write-up: docs/code/03-backend.md
- *
- * WHY THAT MATTERS IN PRODUCTION RIGHT NOW — read before deploying
- *   This process is live on the Lightsail box and serving real traffic through
- *   https://open1on1.vercel.app, and it is running the IN-MEMORY store. That is
- *   only possible because NODE_ENV is not "production" there: the memory
- *   repository throws on import when it is, and config/env.js derives both the
- *   cookie `Secure` flag and its "secrets must be real" rule from the same
- *   variable. So one unset variable explains all three symptoms at once.
- *   Consequence: every deploy silently wipes every registered user, and every
- *   restart rotates the auto-generated JWT secret and logs everyone out.
- *   Setting NODE_ENV=production is therefore NOT a safe one-line fix — it will
- *   refuse to boot until the pg repository, the migrations and the real secrets
- *   are all in place. See docs/deployment/16-production-hardening-plan.md.
- *
- * WHAT IT GAINED (auth pass)
- *   Email+password auth and Google sign-in live in src/routes/*, mounted below
- *   at /api/auth and /api/auth/google. This file stays a BOOTSTRAP — it wires
- *   things together and owns no business logic of its own.
  * =============================================================================
  */
 
@@ -126,6 +109,13 @@ import { usersRouter } from './routes/users.js';
 // Timeline, posts, likes and comments (feed wave, 2026-12-01).
 import { feedRouter } from './routes/feed.js';
 import { postsRouter } from './routes/posts.js';
+// The signed-in user's inbox (notifications wave, 2026-12-01).
+import { notificationsRouter } from './routes/notifications.js';
+// Meeting room REST side + its Socket.IO signaling (meeting wave, 2026-12-01).
+import { meetingsRouter } from './routes/meetings.js';
+import { attachRealtime } from './realtime/meetingSocket.js';
+// Direct messages (wave 6): conversations, threads, unread state.
+import { messagesRouter } from './routes/messages.js';
 import { notFound, errorHandler } from './middleware/errorHandler.js';
 
 // -----------------------------------------------------------------------------
@@ -353,6 +343,39 @@ app.use('/api/feed', feedRouter);
 // /api/posts/*: posts are resources with their own ids; likes and comments
 // nest under the post they belong to.
 app.use('/api/posts', postsRouter);
+// /api/notifications/*: every route is the caller's own inbox (router-level requireAuth).
+app.use('/api/notifications', notificationsRouter);
+// /api/meetings/*: participant-only room data (ICE, roster, chat history).
+app.use('/api/meetings', meetingsRouter);
+// /api/conversations/*: 1:1 DMs, participant-only (router-level requireAuth).
+app.use('/api/conversations', messagesRouter);
+
+// peer1:wave4 begin — sessions: offerings, availability, bookings (mock payment).
+// Imports live inside the block on purpose: ES import declarations are hoisted,
+// so they still run before any code above, and the block stays one contiguous
+// region the other peer never has to edit around.
+import { offeringsRouter, providerOfferingsRouter, availabilityRouter } from './routes/offerings.js';
+import { bookingsRouter } from './routes/bookings.js';
+// Offering CRUD, lifecycle, search and GET /:id/slots.
+app.use('/api/offerings', offeringsRouter);
+// A provider's offering list. Mounted after usersRouter: that router has no
+// /:id/offerings route, so unmatched requests fall through to this one.
+app.use('/api/users/:providerId/offerings', providerOfferingsRouter);
+// The signed-in provider's weekly rules and exceptions.
+app.use('/api/availability', availabilityRouter);
+// At /api because it owns two prefixes: /offerings/:id/bookings and /bookings/*.
+// Its requireAuth is path-scoped, so other /api routes pass through untouched.
+app.use('/api', bookingsRouter);
+// peer1:wave4 end
+
+// peer1:wave7 begin — reviews after a completed session.
+// Hoisted import, kept inside the block for the same reason as wave4's.
+import { reviewsRouter } from './routes/reviews.js';
+// At /api: it owns /bookings/:id/reviews and /users/:userId/reviews. Registered
+// AFTER bookingsRouter, whose /bookings/:id/:action falls through on an
+// unknown action, so POST .../reviews reaches this router.
+app.use('/api', reviewsRouter);
+// peer1:wave7 end
 
 // -----------------------------------------------------------------------------
 // FALLBACKS — must be registered LAST
@@ -395,7 +418,8 @@ app.use(errorHandler);
 // If the port is already taken the server emits an 'error' event with code
 // EADDRINUSE; since nothing here listens for that event the process crashes
 // with an unhandled error — the usual "something is already on 5000" symptom.
-app.listen(PORT, () => {
+// Kept in a const: Socket.IO attaches to this same http.Server below.
+const httpServer = app.listen(PORT, () => {
   // A template literal (backticks) so ${PORT} is interpolated into the string.
   // Printing a clickable, fully-formed URL rather than a bare port number is a
   // small kindness: it is the signal in the terminal that boot succeeded, and
@@ -407,3 +431,8 @@ app.listen(PORT, () => {
   // never its value — logs get shipped, pasted into issues and screenshotted.
   console.log(`[config] ${describeConfig()}`);
 });
+
+// Socket.IO on the SAME port and server as the API (path /socket.io), so dev
+// needs no second port and Vite's proxy can forward it with ws: true. Same CORS
+// allowlist as REST. Prod realtime stays blocked on TLS (see the module header).
+attachRealtime(httpServer, { corsOrigins: config.corsAllowedOrigins });

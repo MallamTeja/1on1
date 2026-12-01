@@ -39,8 +39,9 @@ export function encodeCursor(next) {
   return next ? Buffer.from(`${next.ts}|${next.id}`, 'utf8').toString('base64url') : null;
 }
 
-/** Inverse of encodeCursor, or throw 400. */
-function decodeCursor(raw) {
+/** Inverse of encodeCursor, or throw 400. Exported: notifications page the
+ *  same (timestamp, id) keyset and must validate cursors identically. */
+export function decodeCursor(raw) {
   // Absent: first page.
   if (raw === undefined || raw === '') return null;
   // Repeated params arrive as arrays.

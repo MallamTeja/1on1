@@ -12,6 +12,9 @@ import type { UserSummary } from "../../lib/usersApi";
 export type CreatablePostType = "TEXT" | "LINK" | "CODE";
 
 // PostDtos.PostCreateRequest — null for fields that don't apply to the chosen type, so nothing stale rides along.
+/** ck_post_visibility in migration 0020. */
+export type PostVisibility = "PUBLIC" | "FOLLOWERS" | "PRIVATE";
+
 export type PostCreateRequest = {
   // @NotNull on the server; picks which other fields PostService.validate requires.
   postType: CreatablePostType;
@@ -21,6 +24,9 @@ export type PostCreateRequest = {
   linkUrl: string | null;
   // @Size(max = 40); required for CODE.
   codeLanguage: string | null;
+  // Who may see it (1on1, wave 4). The server's shared visibility predicate
+  // enforces it on every read path; absent would mean PUBLIC.
+  visibility: PostVisibility;
   // No mediaUrl: image posts wait for S3 presigned upload (later parcel), and the
   // server answers 400 to IMAGE this wave.
 };

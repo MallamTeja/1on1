@@ -1,0 +1,713 @@
+/* ==========================================================================
+   Meeting room (Phase 2: video call + Phase 1 chat). Namespaced .mr-.
+   Bare/functional, not a design pass — renders inside AppShell's middle grid
+   column, same as feed.css / search.css.
+   ========================================================================== */
+
+.mr-main {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.mr-head {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-bottom: 4px;
+}
+
+.mr-title {
+  font-size: 1.75rem;
+}
+
+/* The meeting UUID under the title: 36 chars with tracking, and it can only
+   break at hyphens, which still overflows a 328px phone column. */
+.mr-head .ui-label {
+  /* Break anywhere rather than push the page sideways. */
+  overflow-wrap: anywhere;
+}
+
+.mr-layout {
+  display: grid;
+  grid-template-columns: 220px 1fr;
+  gap: 16px;
+  align-items: start;
+}
+
+.mr-panel-title {
+  font-size: var(--step-small);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--ink-3);
+  margin-bottom: 10px;
+}
+
+/* ---- Call: notices, video grid, controls ----------------------------------- */
+
+/* Stacks notice → grid → controls with the same rhythm as the page. */
+.mr-call {
+  /* Column flow so notices push the grid down instead of overlapping it. */
+  display: flex;
+  /* Vertical stacking order matches reading order. */
+  flex-direction: column;
+  /* Same gap as .mr-main, so the call reads as part of one page. */
+  gap: 12px;
+  /* Lets long notice text wrap inside AppShell's column instead of overflowing. */
+  min-width: 0;
+}
+
+/* Adds room for the Try again button beside ui-notice's text. */
+.mr-notice {
+  /* Wrap the button under the text on narrow screens. */
+  flex-wrap: wrap;
+  /* Button aligns with the text's centre, not its baseline. */
+  align-items: center;
+  /* Pushes the button to the far edge on wide screens. */
+  justify-content: space-between;
+}
+
+/* ICE failure — brick (the system's error tone) so it reads as "this failed",
+   distinct from the clay "provisional" notice above it. */
+.mr-alert {
+  /* Room for the title + explanation. */
+  padding: 12px 14px;
+  /* Solid, not dashed: a real failure, not a placeholder. */
+  border: 1px solid color-mix(in oklab, var(--brick) 40%, var(--line));
+  /* Matches ui-notice's corners. */
+  border-radius: var(--r-md);
+  /* Tinted so it stands out from the white surfaces around it. */
+  background: var(--brick-tint);
+}
+
+/* The "who" line. */
+.mr-alert__title {
+  /* Heavier than body so the failing name is scannable. */
+  font-weight: 600;
+  /* Error tone on the headline only. */
+  color: var(--brick);
+  /* Small gap before the explanation. */
+  margin-bottom: 4px;
+}
+
+/* The "why + what to do" text. */
+.mr-alert__body {
+  /* Same scale as other secondary copy here. */
+  font-size: var(--step-small);
+  /* Multi-line explanation needs air. */
+  line-height: 1.55;
+  /* Readable line length. */
+  max-width: 70ch;
+  /* Body ink, not brick: the title already carries the alarm. */
+  color: var(--ink-2);
+}
+
+/* Per-count layout (data-count from MeetingRoom.tsx). auto-fit alone made one
+   tile 1090px wide (613px tall) on a 1536 screen, pushing the controls off a
+   730px-tall laptop, and stranded the 5th tile alone on a row. Instead each
+   count gets fixed columns and rows, and every tile is capped so all the rows
+   fit in the "stage": the viewport height minus the chrome above and below. */
+.mr-grid {
+  /* Columns for this count; overridden per count below. */
+  --mr-cols: 1;
+  /* Rows for this count; the tile cap divides the stage between them. */
+  --mr-rows: 1;
+  /* 290px ≈ top bar 67 + page padding 24 + title block 60 + gaps 40 + control
+     bar 46 + the "Waiting for others" line 20 (shown with one tile) + bottom
+     air 33. The 220px floor keeps tiles usable on very short windows. */
+  --mr-stage-h: max(220px, calc(100dvh - 290px));
+  /* Grid gives equal-size tiles. */
+  display: grid;
+  /* minmax(0, 1fr): long name chips can't widen a column past its share. */
+  grid-template-columns: repeat(var(--mr-cols), minmax(0, 1fr));
+  /* Capped tiles narrower than their column sit centred, not left-hugging. */
+  justify-items: center;
+  /* Centres the whole block of tiles when the cap leaves spare width. */
+  justify-content: center;
+  /* Tight enough to read as one call. */
+  gap: 10px;
+}
+
+/* Two people: side by side, the classic 1:1 layout this product is built for. */
+.mr-grid[data-count="2"] {
+  /* One row of two. */
+  --mr-cols: 2;
+}
+
+/* Three: one row of three still fits on a laptop, versus a 2+1 with a hole. */
+.mr-grid[data-count="3"] {
+  /* One row of three. */
+  --mr-cols: 3;
+}
+
+/* Four: a 2x2 square keeps tiles large and the grid balanced. */
+.mr-grid[data-count="4"] {
+  /* Two columns. */
+  --mr-cols: 2;
+  /* Two rows share the stage height. */
+  --mr-rows: 2;
+}
+
+/* Five or six: 3x2. Five leaves one gap, but beats a lone tile on a third row. */
+.mr-grid[data-count="5"],
+.mr-grid[data-count="6"] {
+  /* Three columns. */
+  --mr-cols: 3;
+  /* Two rows share the stage height. */
+  --mr-rows: 2;
+}
+
+/* Past six a fixed grid stops helping: let auto-fit pack them and the page scroll. */
+.mr-grid[data-count="many"] {
+  /* As many 240px+ tiles per row as fit. */
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+}
+
+/* One participant's video. Positioned so overlays can sit on top. */
+.mr-tile {
+  /* <figure> ships a UA margin of 1em 40px: it made row gaps 40px instead of 10px
+     and added ~30px per row that the stage formula doesn't count. */
+  margin: 0;
+  /* Fill the column; the cap below is what limits it. */
+  width: 100%;
+  /* Width that makes a 16:9 tile exactly one row's share of the stage height.
+     Capping width (not height) keeps the 16:9 box, so video isn't letterboxed. */
+  max-width: calc((var(--mr-stage-h) - (var(--mr-rows) - 1) * 10px) / var(--mr-rows) * 16 / 9);
+  /* Anchor for the absolutely-positioned status and label. */
+  position: relative;
+  /* Clips the video to the rounded corners. */
+  overflow: hidden;
+  /* Consistent shape whatever the camera's native ratio. */
+  aspect-ratio: 16 / 9;
+  /* Same corner radius as the panels below. */
+  border-radius: var(--r-md);
+  /* Dark backdrop: letterboxing and "no video" look intentional, not broken. */
+  background: var(--ink);
+}
+
+/* The <video> fills the tile. */
+.mr-tile__video {
+  /* Block removes the inline baseline gap under the video. */
+  display: block;
+  /* Fill horizontally. */
+  width: 100%;
+  /* Fill vertically. */
+  height: 100%;
+  /* contain, not cover: a shared screen must never be cropped. */
+  object-fit: contain;
+}
+
+/* Self-view camera mirrored, as people expect from a mirror. Never applied to screen share. */
+.mr-tile__video--mirrored {
+  /* Horizontal flip only. */
+  transform: scaleX(-1);
+}
+
+/* "Connecting…", "Camera off", "Connection failed" — centred over the black tile. */
+.mr-tile__status {
+  /* Covers the whole tile so the text centres within it. */
+  position: absolute;
+  /* Shorthand for top/right/bottom/left: 0. */
+  inset: 0;
+  /* Centre the text both ways. */
+  display: grid;
+  /* One-line centring for grid. */
+  place-items: center;
+  /* Light text on the dark tile. */
+  color: var(--on-dark);
+  /* Secondary-text size. */
+  font-size: var(--step-small);
+}
+
+/* Name chip in the corner, readable over any video frame. */
+.mr-tile__label {
+  /* Pinned over the video. */
+  position: absolute;
+  /* Bottom-left inset, clear of the rounded corner. */
+  left: 8px;
+  /* Same inset from the bottom edge. */
+  bottom: 8px;
+  /* Chip padding. */
+  padding: 2px 8px;
+  /* Matches the small-control radius. */
+  border-radius: var(--r-sm);
+  /* Translucent dark backing keeps it legible over bright video. */
+  background: color-mix(in oklab, var(--ink) 70%, transparent);
+  /* Light text on the dark chip. */
+  color: var(--on-dark);
+  /* Label-scale text. */
+  font-size: var(--step-label);
+  /* Weight helps at the small size. */
+  font-weight: 600;
+  /* Long names stop at the tile edge (16px = both 8px insets) instead of being cut by overflow:hidden. */
+  max-width: calc(100% - 16px);
+  /* One line: a wrapped chip would cover the speaker's face. */
+  white-space: nowrap;
+  /* Clip the text itself rather than the chip. */
+  overflow: hidden;
+  /* Shows that the name continues. */
+  text-overflow: ellipsis;
+}
+
+/* Shown to the first person in the room. */
+.mr-waiting {
+  /* Muted: a state, not an error. */
+  color: var(--ink-3);
+  /* Secondary-text size. */
+  font-size: var(--step-small);
+}
+
+/* The control bar. */
+.mr-controls {
+  /* Row of buttons. */
+  display: flex;
+  /* Wrap on narrow screens instead of overflowing. */
+  flex-wrap: wrap;
+  /* Comfortable tap spacing. */
+  gap: 8px;
+}
+
+/* Pressed toggles (muted, video off, sharing) flip to the filled spruce look,
+   so state is visible without relying on the label changing. */
+.mr-control[aria-pressed="true"] {
+  /* Filled = active, same as the primary button. */
+  background: var(--spruce);
+  /* Border joins the fill. */
+  border-color: var(--spruce);
+  /* White on spruce, matching .ui-btn. */
+  color: #fff;
+}
+
+/* Disabled toggles (no mic / no camera / no screen-share API) look inert. */
+.mr-control:disabled {
+  /* Faded: still visible, so users learn the control exists. */
+  opacity: 0.5;
+  /* Signals "not clickable" on hover. */
+  cursor: not-allowed;
+}
+
+/* Keyboard users need to see which control has focus. */
+.mr-control:focus-visible {
+  /* Same focus ring as the composer input. */
+  outline: 2px solid var(--spruce);
+  /* Keeps the ring off the button's own border. */
+  outline-offset: 2px;
+}
+
+/* Leave is destructive-ish: brick, and pushed to the far end of the bar. */
+.mr-control--leave {
+  /* Brick = the system's error/destructive tone. */
+  background: var(--brick);
+  /* Separates it from the toggles so it isn't hit by accident. */
+  margin-left: auto;
+}
+
+/* Darker brick on hover, mirroring .ui-btn's spruce → spruce-deep. */
+.mr-control--leave:hover {
+  /* Darkened via color-mix since no --brick-deep token exists. */
+  background: color-mix(in oklab, var(--brick) 80%, black);
+}
+
+/* Chat toggle, the drawer's Close button and the scrim are phone-only: at
+   ≥768px chat sits inline under the call and there is nothing to open. */
+.mr-chat-toggle,
+.mr-chat__close,
+.mr-scrim {
+  /* Re-enabled inside the 767.98px block. */
+  display: none;
+}
+
+/* Unread count beside "Chat" on the toggle. */
+.mr-chat-toggle__count {
+  /* Tabular digits so 9 to 10 doesn't shift the label. */
+  font-variant-numeric: tabular-nums;
+  /* Room for one or two digits inside the chip. */
+  min-width: 20px;
+  /* Chip padding, 4pt grid. */
+  padding: 0 var(--space-1);
+  /* Small-control radius, same as other chips here. */
+  border-radius: var(--r-sm);
+  /* Spruce chip: the brand's "something live" tone, as in the roster badge. */
+  background: var(--spruce);
+  /* White on spruce, matching .ui-btn. */
+  color: #fff;
+  /* Meta size: a count, not a label. */
+  font-size: var(--step-label);
+  /* Centres the digits in the chip. */
+  text-align: center;
+}
+
+/* ---- Participants --------------------------------------------------------- */
+
+.mr-participants {
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  padding: 16px;
+}
+
+.mr-participant-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.mr-participant {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: var(--step-small);
+  color: var(--ink-2);
+}
+
+.mr-avatar {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--r-md);
+  background: var(--spruce-tint);
+  color: var(--spruce);
+  font-family: var(--mono);
+  font-size: 0.6875rem;
+  font-weight: 600;
+}
+
+/* "· in call" after a name: present now, versus merely authorized. */
+.mr-participant__badge {
+  /* Spruce = live/active elsewhere in the app. */
+  color: var(--spruce);
+  /* Smaller than the name so it reads as a tag. */
+  font-size: var(--step-label);
+}
+
+/* ---- Chat ------------------------------------------------------------------ */
+
+.mr-chat {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  padding: 16px;
+}
+
+/* Title row; the Close button joins it in drawer mode. */
+.mr-chat__head {
+  /* Title left, Close right. */
+  display: flex;
+  /* Vertically centres the 12px title with the 44px button. */
+  align-items: center;
+  /* Pushes Close to the far edge. */
+  justify-content: space-between;
+  /* Takes over the title's own bottom margin, so the gap is the same with or without Close. */
+  margin-bottom: 10px;
+}
+
+/* The head row now owns the spacing below the title. */
+.mr-chat__head .mr-panel-title {
+  /* Avoids double spacing (title margin + head margin). */
+  margin-bottom: 0;
+}
+
+.mr-messages {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 240px;
+  max-height: 50vh;
+  overflow-y: auto;
+  padding-bottom: 8px;
+}
+
+.mr-messages__empty {
+  color: var(--ink-3);
+  font-size: var(--step-small);
+}
+
+.mr-message {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px;
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+}
+
+.mr-message__sender {
+  font-size: var(--step-label);
+  font-weight: 600;
+  color: var(--spruce);
+}
+
+.mr-message__text {
+  font-size: var(--step-small);
+  color: var(--ink);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.mr-typing {
+  min-height: 1.4em;
+  font-size: var(--step-label);
+  color: var(--ink-3);
+  font-style: italic;
+}
+
+.mr-composer {
+  display: flex;
+  gap: 8px;
+  align-items: flex-end;
+  border-top: 1px solid var(--line-soft);
+  padding-top: 12px;
+}
+
+.mr-composer__input {
+  flex: 1 1 auto;
+  min-width: 0;
+  resize: vertical;
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  background: var(--surface);
+  padding: 8px 10px;
+  font-family: var(--body);
+  font-size: var(--step-small);
+  color: var(--ink);
+}
+
+.mr-composer__input:focus-visible {
+  outline: 2px solid var(--spruce);
+  outline-offset: 1px;
+}
+
+/* ---- Empty / error states --------------------------------------------------- */
+
+.mr-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 28px;
+  border: 1px dashed var(--line);
+  border-radius: var(--r-md);
+}
+
+.mr-empty__title {
+  font-size: var(--step-title);
+  font-weight: 700;
+}
+
+.mr-empty__body {
+  max-width: 46ch;
+  font-size: var(--step-small);
+  line-height: 1.6;
+  color: var(--ink-3);
+}
+
+/* Try again + Back to sessions side by side. */
+.mr-empty__actions {
+  /* Row of two buttons. */
+  display: flex;
+  /* Wrap on narrow screens. */
+  flex-wrap: wrap;
+  /* Same spacing as the call controls. */
+  gap: 8px;
+}
+
+/* ---- Responsive -------------------------------------------------------------- */
+
+/* Icon-rail widths (768-1023): the column is about 630px, too narrow for three
+   tiles a row (each would be ~200px wide), so the 3- and 5/6-counts go 2-up. */
+@media (max-width: 1023.98px) {
+  /* Three: 2+1 here, since three ~200px tiles are too small to read a face. */
+  .mr-grid[data-count="3"] {
+    /* Two columns. */
+    --mr-cols: 2;
+    /* The third tile starts a second row. */
+    --mr-rows: 2;
+  }
+
+  /* Five or six: 2x3 instead of 3x2, for the same reason. */
+  .mr-grid[data-count="5"],
+  .mr-grid[data-count="6"] {
+    /* Two columns. */
+    --mr-cols: 2;
+    /* Three rows share the stage height. */
+    --mr-rows: 3;
+  }
+}
+
+/* Shared W2 tablet breakpoint (was 720px). Phones: tiles scroll, the control
+   bar sticks above the shell's bottom nav, and chat becomes a bottom drawer. */
+@media (max-width: 767.98px) {
+  /* Participants stack above chat instead of a 220px column squeezing it. */
+  .mr-layout {
+    /* Single column. */
+    grid-template-columns: 1fr;
+  }
+
+  /* One or two people: full-width tiles stacked (~200px tall each on a 390 phone). */
+  .mr-grid,
+  .mr-grid[data-count="2"] {
+    /* One column. */
+    --mr-cols: 1;
+  }
+
+  /* Three to six: two columns, so six people take three short rows, not six tall ones. */
+  .mr-grid[data-count="3"],
+  .mr-grid[data-count="4"],
+  .mr-grid[data-count="5"],
+  .mr-grid[data-count="6"] {
+    /* Two columns. */
+    --mr-cols: 2;
+  }
+
+  /* No height cap on phones: the page scrolls and the sticky bar keeps the controls reachable. */
+  .mr-tile {
+    /* Fill the column. */
+    max-width: none;
+  }
+
+  /* The bar stays reachable while scrolling past a tall stack of tiles. */
+  .mr-controls {
+    /* Sticky, not fixed: it rides with the call section and lets go below it. */
+    position: sticky;
+    /* Sits on top of the shell's fixed bottom nav. appShell.css publishes its
+       height (without the safe area) on .app; 66px is only a safety net if it's renamed. */
+    bottom: calc(var(--app-bottom-nav-h, 66px) + env(safe-area-inset-bottom));
+    /* Above the tiles it overlaps while pinned, below the nav (30) and the drawer. */
+    z-index: 2;
+    /* Room above and below the buttons so they don't touch the tile edge or the nav. */
+    padding-block: var(--space-2);
+    /* Opaque page ground, so video doesn't show through behind the buttons. */
+    background: var(--ground);
+  }
+
+  /* Call controls are touch controls here: ui-btn--sm alone is 34px tall. */
+  .mr-control {
+    /* The shared touch floor from index.css. */
+    min-height: var(--tap);
+    /* Buttons grow to fill each wrapped row, so rows don't leave ragged gaps. */
+    flex: 1 1 auto;
+  }
+
+  /* Leave sits with the other controls rather than alone at the far edge. */
+  .mr-control--leave {
+    /* Undo the push-right so wrapping doesn't strand it on its own line's end. */
+    margin-left: 0;
+  }
+
+  /* The toggle exists only here, where chat is a drawer. */
+  .mr-chat-toggle {
+    /* Same box as the other ui-btn controls. */
+    display: inline-flex;
+    /* Space between "Chat" and its count chip. */
+    gap: var(--space-2);
+  }
+
+  /* The drawer needs a visible way to close; Escape alone isn't enough on touch. */
+  .mr-chat__close {
+    /* Same box as the other ui-btn controls. */
+    display: inline-flex;
+  }
+
+  /* Chat becomes a bottom sheet over the page and the bottom nav. */
+  .mr-chat {
+    /* Pinned to the viewport, not the page flow. */
+    position: fixed;
+    /* Full width, edge to edge, like a native sheet. */
+    inset-inline: 0;
+    /* Anchored to the bottom edge. */
+    bottom: 0;
+    /* Above the bottom nav (30) and the scrim (40). */
+    z-index: 41;
+    /* Tall enough for a conversation, short enough to keep the call visible above it. */
+    height: min(80dvh, 560px);
+    /* Rounded top only: the bottom sits flush with the screen edge. */
+    border-radius: var(--r-lg) var(--r-lg) 0 0;
+    /* Keeps the composer clear of the iPhone home indicator. */
+    padding-bottom: calc(var(--space-4) + env(safe-area-inset-bottom));
+    /* Closed: off screen and out of the tab order, so hidden inputs can't take focus. */
+    visibility: hidden;
+    /* Parked below the viewport, ready to slide up. */
+    transform: translateY(100%);
+    /* The slide shows where the sheet goes. visibility waits for the slide to end
+       before hiding, so the closing motion is visible. Reduced motion: index.css zeroes it. */
+    transition:
+      transform 200ms ease,
+      visibility 0s linear 200ms;
+  }
+
+  /* Open sheet. */
+  .mr-chat--open {
+    /* Back in view and in the tab order. */
+    visibility: visible;
+    /* Slid up into place. */
+    transform: none;
+    /* visibility flips at once on open, so focus can land in the composer right away. */
+    transition: transform 200ms ease;
+  }
+
+  /* The sheet takes focus from code on open (tabIndex -1, never a Tab stop); a ring
+     around the whole sheet reads as an error, and its controls keep :focus-visible. */
+  .mr-chat:focus {
+    /* Safe only because the sheet itself isn't operable. */
+    outline: none;
+  }
+
+  /* Messages fill the sheet between the head row and the composer. */
+  .mr-messages {
+    /* Reaching the end of the chat doesn't start scrolling the call behind the sheet. */
+    overscroll-behavior: contain;
+    /* Takes all spare height in the sheet's column. */
+    flex: 1 1 auto;
+    /* Lets the list shrink and scroll instead of pushing the composer out. */
+    min-height: 0;
+    /* The 50vh desktop cap would leave a gap in a sheet that already sets its own height. */
+    max-height: none;
+  }
+
+  /* Dims the call behind the open sheet; tapping it closes the sheet. */
+  .mr-scrim--on {
+    /* Only rendered visible when open; the base rule hides it otherwise. */
+    display: block;
+    /* Covers the whole viewport. */
+    position: fixed;
+    /* All four edges at 0. */
+    inset: 0;
+    /* Over the bottom nav (30), under the sheet (41). */
+    z-index: 40;
+    /* Ink at 40%: the call stays legible but clearly behind the sheet. */
+    background: color-mix(in oklab, var(--ink) 40%, transparent);
+  }
+
+  /* Smaller page title on phones, so the video starts higher on the screen. */
+  .mr-title {
+    /* Same step-down Dashboard uses under 480 (dashboard.css), applied a band earlier
+       because this title sits above a video stage that needs the height. */
+    font-size: 1.5rem;
+  }
+}
+
+/* Short laptop screens (1366x768, 1536x730): the stage formula already fits
+   six tiles above the fold; the bar is pinned too, for the "many" fallback,
+   which can still wrap past the fold. */
+@media (min-width: 1024px) and (max-height: 820px) {
+  /* Sticks to the viewport bottom while the call section is in view. */
+  .mr-controls {
+    /* Sticky, not fixed: it never covers the chat once you scroll past the call. */
+    position: sticky;
+    /* Pinned to the bottom edge of the scrolling page. */
+    bottom: 0;
+    /* Above the tiles it overlaps while pinned. */
+    z-index: 1;
+    /* Breathing room so buttons don't touch the screen edge. */
+    padding-block: var(--space-2);
+    /* Opaque page ground, so video doesn't show through behind the buttons. */
+    background: var(--ground);
+  }
+}

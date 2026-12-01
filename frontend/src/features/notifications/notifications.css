@@ -1,0 +1,176 @@
+/* ==========================================================================
+   Notification tray. Namespaced .nt-. Renders inside AppShell's content
+   column, like pages/feed.css does for the feed — tokens come from index.css.
+   ========================================================================== */
+
+/* Content column: a vertical stack so states, list and "Load more" space evenly. */
+.nt-main {
+  display: flex; /* Stack children vertically with one gap value. */
+  flex-direction: column; /* Tray reads top-to-bottom. */
+  gap: 16px; /* Same rhythm as .fd-main so the two pages feel like one product. */
+  min-width: 0; /* Lets long excerpts wrap instead of widening the grid column. */
+}
+
+/* Heading row: title left, bulk action right. */
+.nt-head {
+  display: flex; /* Puts the button on the title's line. */
+  align-items: center; /* Button centres against the heading's cap height. */
+  justify-content: space-between; /* Pushes the action to the far edge. */
+  gap: 16px; /* Keeps them apart when the column is narrow. */
+}
+
+/* Matches the feed's page title size for consistency across top-level pages. */
+.nt-title {
+  font-size: 1.75rem; /* Same value as .fd-title. */
+}
+
+/* Loading line: muted so it doesn't read as content. */
+.nt-state {
+  color: var(--ink-3); /* Tertiary ink = transient UI text. */
+}
+
+/* ---- List ---------------------------------------------------------------- */
+
+/* One bordered card holding all rows, divided by hairlines. */
+.nt-list {
+  margin: 0; /* Reset UA list margin. */
+  padding: 0; /* Reset UA list indent; rows carry their own padding. */
+  list-style: none; /* Rows are cards, not bullets. */
+  border: 1px solid var(--line); /* Same card edge as .fd-post. */
+  border-radius: var(--r-md); /* Same corner as feed cards. */
+  background: var(--surface); /* Card surface over the page background. */
+  overflow: hidden; /* Clips row tints to the rounded corners. */
+}
+
+/* A single notification row. */
+.nt-item {
+  position: relative; /* Anchors the absolutely-placed unread dot. */
+  display: flex; /* Body and Mark-read button side by side. */
+  align-items: center; /* Button centres against multi-line bodies. */
+  gap: 12px; /* Breathing room between body and button. */
+  padding: 14px 18px 14px 28px; /* Extra left padding reserves the dot's lane so read/unread rows align. */
+}
+
+/* Hairline between rows, not after the last one. */
+.nt-item + .nt-item {
+  border-top: 1px solid var(--line-soft); /* Softer than the card edge so rows group visually. */
+}
+
+/* Unread rows get a tint so they stand out without relying on colour alone (the dot and hidden text back it up). */
+.nt-item--unread {
+  background: var(--spruce-tint); /* Brand tint = "needs attention". */
+}
+
+/* The unread marker in the reserved left lane. */
+.nt-item__dot {
+  position: absolute; /* Sits in the padding lane, out of the text flow. */
+  top: 50%; /* Vertically centred on the row… */
+  left: 12px; /* …inside the 28px lane. */
+  width: 8px; /* Small enough to be a marker, big enough to see. */
+  height: 8px; /* Square before rounding. */
+  margin-top: -4px; /* Half its height, finishing the centring without a transform. */
+  border-radius: 50%; /* Dot shape. */
+  background: var(--spruce); /* Brand colour, matching the tint. */
+}
+
+/* Body: sentence, optional excerpt, time — stacked. */
+.nt-item__body {
+  display: flex; /* Stack the three lines. */
+  flex-direction: column; /* Sentence above excerpt above time. */
+  gap: 4px; /* Tight: they're one unit. */
+  flex: 1 1 auto; /* Takes the row width left over from the button. */
+  min-width: 0; /* Allows long excerpts to wrap within the flex item. */
+  color: inherit; /* Links shouldn't turn the whole row link-blue. */
+  text-decoration: none; /* Same — the row is the affordance, not underlined text. */
+}
+
+/* Hover feedback only on linked rows (div bodies aren't interactive). */
+a.nt-item__body:hover .nt-item__text {
+  color: var(--spruce); /* Signals the row goes somewhere. */
+}
+
+/* Keyboard focus must be visible on the linked body. */
+a.nt-item__body:focus-visible {
+  outline: 2px solid var(--spruce); /* Clear focus ring for keyboard users. */
+  outline-offset: 2px; /* Keeps the ring off the text. */
+  border-radius: var(--r-sm); /* Ring follows the product's corner style. */
+}
+
+/* Main sentence. */
+.nt-item__text {
+  font-size: var(--step-body); /* Body size: this is the content. */
+  font-weight: 500; /* A touch heavier than excerpt so it leads. */
+  color: var(--ink); /* Primary ink. */
+  max-width: var(--measure); /* The row spans ~1000px on a wide screen; the sentence stops at a readable line length (W3, ≤70ch) instead. */
+  overflow-wrap: anywhere; /* Actor names and session titles are user-typed; one long unbroken string would otherwise be clipped by the list's overflow:hidden at 360px. */
+}
+
+/* Snapshot excerpt (a comment/post/message preview). */
+.nt-item__excerpt {
+  font-size: var(--step-small); /* Secondary to the sentence. */
+  color: var(--ink-2); /* Secondary ink. */
+  max-width: var(--measure); /* Same readable cap as the sentence; a long comment excerpt is the likeliest line to run past 70ch. */
+  overflow-wrap: anywhere; /* User text may contain long unbroken strings (URLs). */
+}
+
+/* Relative timestamp. */
+.nt-item__when {
+  color: var(--ink-3); /* Least important line. */
+}
+
+/* Mark-read button never squeezes. */
+.nt-item__mark {
+  flex: 0 0 auto; /* Keeps its natural width when the body text is long. */
+}
+
+/* "Load more" sits centred under the list. */
+.nt-more {
+  align-self: center; /* Centred in the column instead of stretched. */
+}
+
+/* ---- Empty / error states ---------------------------------------------- */
+
+/* Same dashed panel the feed uses for its empty/error states. */
+.nt-empty {
+  display: flex; /* Stack title, body, button. */
+  flex-direction: column; /* Vertical. */
+  align-items: flex-start; /* Button keeps its natural width. */
+  gap: 10px; /* Matches .fd-empty. */
+  padding: 28px; /* Matches .fd-empty. */
+  border: 1px dashed var(--line); /* Dashed = "nothing here", distinct from a content card. */
+  border-radius: var(--r-md); /* Card corner. */
+}
+
+/* State headline. */
+.nt-empty__title {
+  font-size: var(--step-title); /* Title step. */
+  font-weight: 700; /* Reads as the headline of the panel. */
+}
+
+/* State explanation. */
+.nt-empty__body {
+  max-width: 46ch; /* Comfortable line length. */
+  font-size: var(--step-small); /* Secondary text. */
+  line-height: 1.6; /* Readable multi-line. */
+  color: var(--ink-3); /* Muted. */
+}
+
+/* ---- Responsive ---------------------------------------------------------- */
+
+/* Phones: the heading row may wrap (wave 2 shared 768 breakpoint). */
+@media (max-width: 767.98px) {
+  /* "Mark all read" moves under the title instead of squeezing it. */
+  .nt-head {
+    flex-wrap: wrap;
+  }
+}
+
+/* Small phones: button drops under the text so the sentence keeps its width. Was 560px; now the shared 480 breakpoint. */
+@media (max-width: 479.98px) {
+  /* Allow the row to wrap. */
+  .nt-item {
+    flex-wrap: wrap; /* Button moves to its own line. */
+  }
+
+  /* No .nt-item__mark min-height here any more: index.css already lifts every .ui-btn--sm to var(--tap) below 768, which covers this range too. A second copy would drift. */
+}

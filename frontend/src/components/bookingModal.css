@@ -1,0 +1,417 @@
+/* ==========================================================================
+   Booking Modal Component Stylesheet
+   ========================================================================== */
+
+.bm-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(18, 23, 22, 0.6);
+  backdrop-filter: blur(4px);
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  animation: bmFadeIn 140ms ease;
+}
+
+.bm-dialog {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  width: 100%;
+  max-width: 520px;
+  max-height: 90vh;
+  /* dvh after vh: phones' collapsing URL bar makes 90vh taller than the
+     visible area, cutting off the footer; browsers without dvh keep the line above. */
+  max-height: 90dvh;
+  overflow-y: auto;
+  /* Scrolling to the end of the form doesn't start scrolling the page behind the overlay. */
+  overscroll-behavior: contain;
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.18);
+  display: flex;
+  flex-direction: column;
+}
+
+/* The dialog takes focus from code on open; a ring around the whole box would
+   read as an error, and the controls inside keep their own focus rings. */
+.bm-dialog:focus {
+  /* Safe only because the box is tabIndex -1 (never a Tab stop) and every control inside has :focus-visible. */
+  outline: none;
+}
+
+/* The form is the dialog's flex child; it passes the column flow on, so on a
+   full-screen phone dialog the footer can sit at the bottom. */
+.bm-dialog > form {
+  /* Fills the dialog's height below the header. */
+  flex: 1 1 auto;
+  /* Lets .bm-body grow and push the footer down. */
+  display: flex;
+  /* Body above footer. */
+  flex-direction: column;
+}
+
+.bm-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 20px 24px;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.bm-title {
+  font-size: var(--step-h3);
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.bm-close-btn {
+  background: transparent;
+  border: 0;
+  color: var(--ink-3);
+  cursor: pointer;
+  padding: 6px;
+  border-radius: var(--r-sm);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.bm-close-btn:hover {
+  color: var(--ink);
+  background: var(--surface-2);
+}
+
+.bm-body {
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.bm-offering-banner {
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.bm-offering-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.bm-offering-title {
+  font-size: 1.0625rem;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.bm-offering-desc {
+  font-size: var(--step-small);
+  color: var(--ink-2);
+  line-height: 1.45;
+}
+
+.bm-add-slot-btn {
+  background: transparent;
+  border: 0;
+  color: var(--spruce);
+  font-family: var(--mono);
+  font-size: var(--step-label);
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.bm-add-slot-btn:hover {
+  color: var(--spruce-deep);
+  text-decoration: underline;
+}
+
+.bm-slots-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.bm-slot-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.bm-slot-priority {
+  flex: 0 0 auto;
+  min-width: 68px;
+  font-size: var(--step-label);
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+
+.bm-slot-date {
+  flex: 1;
+  /* Without it the native date input keeps its intrinsic width and overflows
+     the row between 480 and ~560px, where the row doesn't wrap yet. */
+  min-width: 0;
+  min-height: 40px;
+  font-size: var(--step-small);
+}
+
+.bm-slot-time {
+  width: 110px;
+  min-height: 40px;
+  font-size: var(--step-small);
+}
+
+.bm-remove-slot-btn {
+  background: transparent;
+  border: 0;
+  color: var(--ink-3);
+  cursor: pointer;
+  padding: 6px;
+  border-radius: var(--r-sm);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.bm-remove-slot-btn:hover {
+  color: var(--brick);
+  background: var(--brick-tint);
+}
+
+.bm-textarea {
+  min-height: 80px;
+  padding: 10px 14px;
+  font-family: var(--body);
+  resize: vertical;
+}
+
+.bm-foot {
+  display: flex;
+  /* Two long button labels at 360px wrap to a second line instead of overflowing. */
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 18px 24px;
+  border-top: 1px solid var(--line-soft);
+  background: var(--surface-2);
+}
+
+/* Success state */
+.bm-success {
+  text-align: center;
+  align-items: center;
+  padding: 36px 24px;
+}
+
+.bm-success-badge {
+  width: 60px;
+  height: 60px;
+  border-radius: 999px;
+  background: var(--spruce-tint);
+  color: var(--spruce);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 8px;
+}
+
+.bm-success-title {
+  font-size: var(--step-h3);
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.bm-success-desc {
+  font-size: var(--step-body);
+  color: var(--ink-2);
+  max-width: 420px;
+  line-height: 1.5;
+}
+
+.bm-summary-card {
+  width: 100%;
+  max-width: 420px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  text-align: left;
+  margin: 12px 0;
+}
+
+.bm-summary-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: var(--step-small);
+}
+
+@keyframes bmFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+/* Respect users who asked the OS for less motion: the overlay appears instantly. */
+@media (prefers-reduced-motion: reduce) {
+  /* The fade is decoration; the dialog is just as clear without it. */
+  .bm-overlay {
+    /* `none` rather than a 0s duration, so the overlay never starts at opacity 0 and stays invisible. */
+    animation: none;
+  }
+}
+
+/* Touch sizes below the shared W2 tablet breakpoint. */
+@media (max-width: 767.98px) {
+  /* Icon-only close / remove buttons: a ~30px box around a glyph is too small for a thumb. */
+  .bm-close-btn,
+  .bm-remove-slot-btn {
+    /* Width matters as much as height for a square icon target. */
+    min-width: var(--tap);
+    /* The shared touch floor from index.css. */
+    min-height: var(--tap);
+  }
+
+  /* "Add another time" is a text button with no box of its own. */
+  .bm-add-slot-btn {
+    /* Tall enough to hit; the label stays visually the same size. */
+    min-height: var(--tap);
+  }
+
+  /* Date and time inputs were 40px for a mouse. */
+  .bm-slot-date,
+  .bm-slot-time {
+    /* The shared touch floor. */
+    min-height: var(--tap);
+  }
+}
+
+/* Phones: the shared W2 phone breakpoint (was 520px). Full-screen: on a phone
+   the booking form is the whole task, and a floating card wastes ~24px a side. */
+@media (max-width: 479.98px) {
+  /* Edge to edge: the dialog fills the screen like a native sheet. */
+  .bm-dialog {
+    /* The 520px desktop cap no longer applies. */
+    max-width: none;
+    /* Full height comes from the overlay, which is fixed at inset 0. */
+    max-height: none;
+    /* Matches the overlay, so the footer can sit at the bottom. */
+    height: 100%;
+    /* No frame: the screen edge is the frame. */
+    border: 0;
+    /* Square corners: rounded corners on a full-screen sheet look like a bug. */
+    border-radius: 0;
+  }
+
+  /* No dim margin around a full-screen dialog. */
+  .bm-overlay {
+    /* The dialog meets every screen edge. */
+    padding: 0;
+    /* Stretch, so height: 100% above resolves to the full viewport. */
+    align-items: stretch;
+  }
+
+  /* The form body takes the spare height, so the footer sits at the bottom. */
+  .bm-dialog > form .bm-body {
+    /* Grows into the empty space on a tall phone. */
+    flex: 1 1 auto;
+  }
+
+  /* Footer actions clear the iPhone home indicator. */
+  .bm-foot {
+    /* Base 18px plus the safe area (0 on devices without one). */
+    padding-bottom: calc(18px + env(safe-area-inset-bottom));
+  }
+
+  /* 24px gutters inside a ~336px dialog leave too little room for the slot rows. */
+  .bm-head,
+  .bm-body,
+  .bm-foot {
+    /* Matches the app's phone gutter. */
+    padding-inline: var(--space-4);
+  }
+
+  /* Each preferred-time row stacks: label, then date, then time + remove. */
+  .bm-slot-row {
+    flex-wrap: wrap;
+  }
+
+  /* The "1st choice" label gets its own line above its inputs. */
+  .bm-slot-priority {
+    width: 100%;
+  }
+
+  /* Full-width date picker: the native control needs the room on a phone. */
+  .bm-slot-date {
+    width: 100%;
+  }
+
+  /* Time takes the rest of its line, beside the remove button. */
+  .bm-slot-time {
+    flex: 1;
+  }
+}
+
+/* 1on1: server-generated slot picker (replaces the free date/time rows above). */
+.bm-slot-grid {
+  /* Wraps into as many columns as fit, phone to desktop. */
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  /* Two weeks of 30-minute slots is long; scroll inside the dialog, not the page. */
+  max-height: 240px;
+  overflow-y: auto;
+}
+
+/* 1on1: one bookable time, styled with the dialog's own tokens. */
+.bm-slot-btn {
+  /* Hairline like the rest of the form controls. */
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--ink-2);
+  border-radius: var(--r-sm);
+  /* 40px keeps the touch-target floor the old slot inputs had. */
+  min-height: 40px;
+  padding: 6px 10px;
+  font-size: var(--step-small);
+  cursor: pointer;
+  /* Rank badge sits inline before the time. */
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* 1on1: picked state keyed off aria-pressed, so style and a11y can't disagree. */
+.bm-slot-btn[aria-pressed="true"] {
+  border-color: var(--spruce);
+  color: var(--spruce-deep);
+  font-weight: 600;
+}
+
+/* 1on1: three picked, so the unpicked slots recede. */
+.bm-slot-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* 1on1: "#1" choice-order badge. */
+.bm-slot-rank {
+  font-family: var(--mono);
+  font-size: var(--step-label);
+  color: var(--spruce);
+}

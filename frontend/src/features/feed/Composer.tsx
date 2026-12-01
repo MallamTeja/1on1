@@ -29,7 +29,7 @@ import type { FeedPost } from "../../lib/feedApi";
 // The create call.
 import { createPost } from "./api";
 // Request/enum shapes.
-import type { CreatablePostType, PostCreateRequest } from "./types";
+import type { CreatablePostType, PostCreateRequest, PostVisibility } from "./types";
 
 // Product limit on the body. The backend allows 10,000 (PostCreateRequest @Size(max = 10_000)); 500 is a deliberate, client-side-only choice: roomier than X's 280, far tighter than LinkedIn's 3,000, so posts stay feed-sized. Counted in UTF-16 units, the same way Java's String.length and @Size count.
 const BODY_LIMIT = 500;
@@ -89,6 +89,8 @@ export function Composer({ onCreated }: { onCreated: (post: FeedPost) => void })
   const [postType, setPostType] = useState<CreatablePostType>("TEXT");
   // Body text (content, caption or code depending on type).
   const [body, setBody] = useState("");
+  // Audience; PUBLIC is the default because the feed is for sharing.
+  const [visibility, setVisibility] = useState<PostVisibility>("PUBLIC");
   // The single type-specific field (link URL, language or image URL).
   const [extra, setExtra] = useState("");
   // Blocks double submit while the request is in flight.
@@ -140,6 +142,8 @@ export function Composer({ onCreated }: { onCreated: (post: FeedPost) => void })
       linkUrl: postType === "LINK" ? extra.trim() : null,
       // Only CODE carries a language.
       codeLanguage: postType === "CODE" ? extra.trim() : null,
+      // The chosen audience; enforced server-side on every read.
+      visibility,
     };
     // Network or validation failures must re-enable the form.
     try {
@@ -151,6 +155,8 @@ export function Composer({ onCreated }: { onCreated: (post: FeedPost) => void })
       setExtra("");
       // Back to the common type.
       setPostType("TEXT");
+      // Audience is deliberately NOT reset: someone posting followers-only
+      // usually keeps doing so, and a silent reset to PUBLIC would overshare.
       // Fresh form: no hint until the next attempt.
       setTried(false);
       // Parent prepends it to the feed.
@@ -250,6 +256,25 @@ export function Composer({ onCreated }: { onCreated: (post: FeedPost) => void })
           <option value="LINK">Link</option>
           <option value="CODE">Code</option>
           {/* "Image (by URL)" omitted: image posts wait for S3 presigned upload. */}
+        </select>
+
+        {/* Audience picker (1on1 addition). Visually hidden label for the same
+            reason as Post type: the visible option text says what it is. */}
+        <label className="ui-visually-hidden" htmlFor={`${fieldId}-visibility`}>
+          Who can see this post
+        </label>
+        {/* Same control styling as the type select, so the toolbar reads as one row. */}
+        <select
+          id={`${fieldId}-visibility`}
+          className="ui-field__input fd-composer__type"
+          value={visibility}
+          onChange={(event) => setVisibility(event.target.value as PostVisibility)}
+          disabled={submitting}
+        >
+          {/* Values are the exact ck_post_visibility constants. */}
+          <option value="PUBLIC">Public</option>
+          <option value="FOLLOWERS">Followers</option>
+          <option value="PRIVATE">Only me</option>
         </select>
 
         {/* Counter and button travel together to the right edge. */}

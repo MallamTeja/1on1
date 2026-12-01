@@ -154,7 +154,12 @@ export default defineConfig({
         target: 'http://localhost:5000',
         // Rewrite the Host header to the target's host - see the note above.
         changeOrigin: true
-      }
+      },
+      // Socket.IO (meeting room): its HTTP long-polling requests AND the
+      // WebSocket upgrade both go to /socket.io/*, so dev stays same-origin
+      // like /api. `ws: true` is what forwards the Upgrade handshake; without
+      // it the client silently falls back to polling. Dev-only, like /api.
+      '/socket.io': { target: 'http://localhost:5000', ws: true }
     }
   }
 });

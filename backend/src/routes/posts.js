@@ -29,6 +29,8 @@ import { HttpError, badRequest, asyncHandler } from '../lib/httpError.js';
 import * as postsRepo from '../repositories/postRepository.js';
 // Same size clamp and cursor-stripping as the feed, one definition.
 import { parseSize, publicPost } from './feed.js';
+// Side-effect notifications; never throws, so it cannot fail a like or comment.
+import { notify } from '../services/notify.js';
 
 // Named export, matching the other routers.
 export const postsRouter = Router();
@@ -171,9 +173,14 @@ postsRouter.post(
   asyncHandler(async (req, res) => {
     const id = parseId(req.params.id);
     // Can't like a post you can't see (or a deleted/missing one): 404.
-    if (!(await postsRepo.findVisiblePost(id, req.user.id))) throw postNotFound();
+    const post = await postsRepo.findVisiblePost(id, req.user.id);
+    // Kept in a variable: its author is the notification's recipient below.
+    if (!post) throw postNotFound();
     // Liking your own post is allowed, as in the donor.
     const created = await postsRepo.likePost(id, req.user.id);
+    // Only a NEW like notifies; notify() also skips self-likes and dedupes a
+    // like/unlike/like loop into one unread notification.
+    if (created) await notify({ recipientId: post.author.id, type: 'NEW_LIKE', actorId: req.user.id, entityType: 'POST', entityId: id });
     // Same idiom as follow: 201 new, 200 already; no body (UI is optimistic).
     res.status(created ? 201 : 200).end();
   })
@@ -225,8 +232,13 @@ postsRouter.post(
     const body = text(req.body, 'body', 5000);
     if (!body) throw badRequest('body is required');
     // No commenting on posts you can't see (or deleted ones).
-    if (!(await postsRepo.findVisiblePost(id, req.user.id))) throw postNotFound();
+    const post = await postsRepo.findVisiblePost(id, req.user.id);
+    // Kept: the post's author is who gets notified.
+    if (!post) throw postNotFound();
     const comment = await postsRepo.addComment({ postId: id, authorId: req.user.id, body });
+    // Entity = the POST (not the comment), so a burst of comments from one
+    // person on one post dedupes into a single unread notification.
+    await notify({ recipientId: post.author.id, type: 'NEW_COMMENT', actorId: req.user.id, entityType: 'POST', entityId: id });
     res.status(201).json(comment);
   })
 );

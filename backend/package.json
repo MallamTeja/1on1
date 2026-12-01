@@ -21,11 +21,13 @@
     "cors": "^2.8.6",
     "express": "^5.3.0",
     "jose": "^6.2.18",
-    "pg": "^8.23.1"
+    "pg": "^8.23.1",
+    "socket.io": "4.8.4"
   },
   "devDependencies": {
     "node-pg-migrate": "^9.0.0",
-    "nodemon": "^3.1.14"
+    "nodemon": "^3.1.14",
+    "socket.io-client": "4.8.4"
   },
   "engines": {
     "node": "26.x"

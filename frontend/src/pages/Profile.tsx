@@ -12,15 +12,21 @@ import {
   safeHttpUrl,
 } from "../lib/usersApi";
 import type { ProfileResponse } from "../lib/usersApi";
-// No BookingModal / fetchUserOfferings: offerings and booking arrive with the
-// Offerings/Sessions/Bookings wave, and their endpoints do not exist yet.
+// Offerings list + its type: the booking wave's client (lib/types is auth-only).
+import { fetchUserOfferings, type OfferingResponse } from "../lib/sessionsApi";
+// Request-a-session dialog; picks from server-generated slots.
+import { BookingModal } from "../components/BookingModal";
+// Intl price text, shared with the sessions inbox so both say "Free" the same way.
+import { formatPrice } from "../features/sessions/bookingView";
 // Owner-only inline editor (PATCH /api/users/me).
 import { ProfileEditForm } from "../features/profile/ProfileEditForm";
-// CertificationsSection and ReviewsSection are ported (features/profile) but
-// not rendered: /api/users/:id/certifications and /reviews arrive with later
-// waves, and mounting them now would show a load error on every profile.
+// Wave 7: GET /api/users/:id/reviews exists now, so the ported list is mounted.
+// CertificationsSection stays unrendered until its endpoints land (later wave).
+import { ReviewsSection } from "../features/profile/ReviewsSection";
 import {
   IconBriefcase,
+  // Book button + offerings heading, as in the donor.
+  IconCalendar,
   IconGlobe,
   IconGraduationCap,
   IconLink,
@@ -69,6 +75,10 @@ function ProfileView({ targetId }: { targetId: string }) {
   const [profile, setProfile] = useState<ProfileResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  // PUBLISHED offerings of the profile owner — what a visitor can book.
+  const [offerings, setOfferings] = useState<OfferingResponse[]>([]);
+  // Which offering the dialog is for; null = closed (the modal renders nothing).
+  const [selectedOffering, setSelectedOffering] = useState<OfferingResponse | null>(null);
 
   // Follow interaction state
   const [following, setFollowing] = useState(false);
@@ -79,14 +89,23 @@ function ProfileView({ targetId }: { targetId: string }) {
   useEffect(() => {
     let active = true;
     fetchProfile(targetId)
-      .then((data) => {
+      .then(async (data) => {
         if (!active) return;
         setProfile(data);
         setFollowing(data.followedByViewer === true);
         setFollowerCount(data.followerCount);
 
-        // The donor fetched published offerings here for providers; that
-        // endpoint lands with the Offerings/Sessions/Bookings wave.
+        // Fetched for everyone, not only isProvider: creating an offering may
+        // not flip that flag, and a hidden bookable offering is a lost booking.
+        try {
+          // Uses data.id, not targetId: targetId may still be "me".
+          const page = await fetchUserOfferings(data.id);
+          // The owner gets every status back; the profile shows what visitors see.
+          if (active) setOfferings(page.content.filter((o) => o.status === "PUBLISHED"));
+        } catch {
+          // An offerings failure must not blank the whole profile.
+          if (active) setOfferings([]);
+        }
         if (active) setLoading(false);
       })
       .catch((err) => {
@@ -181,6 +200,20 @@ function ProfileView({ targetId }: { targetId: string }) {
                     >
                       {following ? "Following" : "Follow"}
                     </button>
+                  ) : null}
+                  {/* Wave 7: DM entry point on someone else's profile. A Link, not a
+                      button: /messages/with/:id gets-or-creates the thread and
+                      redirects, so it is navigation and should open in a new tab too. */}
+                  {!profile.self ? (
+                    <Link
+                      to={`/messages/with/${encodeURIComponent(profile.id)}`}
+                      // Secondary hero style, same as "Edit profile", so Follow/Book stay primary.
+                      className="ui-btn ui-btn--sm ui-btn--ghost"
+                      // Smoke hook for the message entry point.
+                      data-testid="profile-message"
+                    >
+                      Message
+                    </Link>
                   ) : (
                     <>
                       <span className="ui-pill ui-pill--free">Your Profile</span>
@@ -197,8 +230,20 @@ function ProfileView({ targetId }: { targetId: string }) {
                       ) : null}
                     </>
                   )}
-                  {/* "Book 1-on-1" omitted: booking arrives with the
-                      Offerings/Sessions/Bookings wave. */}
+                  {/* Visitors only, and only when something is bookable. */}
+                  {!profile.self && offerings.length > 0 ? (
+                    <button
+                      type="button"
+                      className="ui-btn ui-btn--sm"
+                      // Shortcut: books the first published offering; the section below lists all.
+                      onClick={() => setSelectedOffering(offerings[0])}
+                      // Smoke hook for the hero booking entry point.
+                      data-testid="profile-book"
+                    >
+                      <IconCalendar size={16} />
+                      Book 1-on-1
+                    </button>
+                  ) : null}
                 </div>
               </div>
 
@@ -297,8 +342,85 @@ function ProfileView({ targetId }: { targetId: string }) {
             />
           ) : null}
 
-          {/* Session Offerings and Reviews omitted until their waves
-              (Offerings/Sessions/Bookings; Reviews follows sessions). */}
+          {/* Session Offerings: providers always (empty state included), anyone else once they publish one. */}
+          {profile.isProvider || offerings.length > 0 ? (
+            <section className="pf-card" id="offerings" data-testid="profile-offerings">
+              <div className="pf-card__head">
+                <h2 className="pf-card__title">
+                  <IconCalendar size={20} />
+                  Session Offerings
+                </h2>
+                {/* The owner manages offerings on /offerings; visitors see a count. */}
+                {profile.self ? (
+                  <Link to="/offerings" className="ui-btn ui-btn--sm ui-btn--ghost">
+                    Manage offerings
+                  </Link>
+                ) : (
+                  <span className="ui-label">{offerings.length} Available</span>
+                )}
+              </div>
+
+              {/* Empty: honest line instead of an empty grid. */}
+              {offerings.length === 0 ? (
+                <p className="pf-empty-block">No public sessions published at this time.</p>
+              ) : (
+                <div className="pf-offerings-grid">
+                  {/* One card per PUBLISHED offering. */}
+                  {offerings.map((offering) => (
+                    <article className="pf-offering" key={offering.id}>
+                      <div className="pf-offering__top">
+                        <div className="pf-offering__header">
+                          {/* Free/paid tone, Intl text in the offering's own currency. */}
+                          <span className={`ui-pill ${offering.isFree ? "ui-pill--free" : "ui-pill--paid"}`}>
+                            {formatPrice(offering.priceAmount, offering.currency)}
+                          </span>
+                          {/* Format tells a visitor whether others will be in the room. */}
+                          <span className="ui-label">{offering.format === "ONE_ON_ONE" ? "1-on-1" : "Group"}</span>
+                        </div>
+
+                        <h3 className="pf-offering__title">{offering.title}</h3>
+
+                        {/* Optional long text; absent rather than an empty paragraph. */}
+                        {offering.description ? <p className="pf-offering__desc">{offering.description}</p> : null}
+
+                        {/* What to prepare — worth seeing before requesting. */}
+                        {offering.requirements ? (
+                          <div className="pf-offering__reqs">
+                            <strong>Note:</strong> {offering.requirements}
+                          </div>
+                        ) : null}
+                      </div>
+
+                      <div className="pf-offering__foot">
+                        {/* Length is the second thing people compare after price. */}
+                        <span className="pf-offering__duration">⏱ {offering.durationMinutes} minutes</span>
+                        {/* You can't book yourself; the owner sees a label instead. */}
+                        {!profile.self ? (
+                          <button
+                            type="button"
+                            className="ui-btn ui-btn--sm"
+                            // Opens the dialog for this exact offering.
+                            onClick={() => setSelectedOffering(offering)}
+                            // Smoke hook; the n-th match is the n-th offering card.
+                            data-testid="profile-request-session"
+                          >
+                            Request session
+                          </button>
+                        ) : (
+                          <span className="ui-label">Your Offering</span>
+                        )}
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              )}
+            </section>
+          ) : null}
+
+          {/* Wave 7: reviews right after offerings — they are the evidence a
+              visitor weighs before booking. Keyed by profile.id (a real UUID;
+              targetId may be "me"). Renders nothing when there are none. */}
+          <ReviewsSection userId={profile.id} />
 
           {/* About / Bio Section */}
           {profile.bio ? (
@@ -476,7 +598,14 @@ function ProfileView({ targetId }: { targetId: string }) {
           ) : null}
         </main>
       )}
-      {/* <BookingModal> omitted: booking is a later wave. */}
+      {/* One dialog for the page; open = an offering is selected. */}
+      <BookingModal
+        isOpen={selectedOffering !== null}
+        offering={selectedOffering}
+        providerName={profile?.fullName ?? ""}
+        // Closing just clears the selection; the modal resets its own state.
+        onClose={() => setSelectedOffering(null)}
+      />
     </AppShell>
   );
 }

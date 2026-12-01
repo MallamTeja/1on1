@@ -1,0 +1,302 @@
+/* ==========================================================================
+   Direct messages. Namespaced .dm-. Renders inside AppShell's wide content
+   column; tokens come from index.css. Inbox left, thread right; one pane at
+   a time below 768px (the same breakpoint as appShell.css).
+   ========================================================================== */
+
+/* Two panes side by side; the list is narrow, the thread takes the rest. */
+.dm-main {
+  display: grid; /* Columns without float/flex math. */
+  grid-template-columns: minmax(240px, 320px) minmax(0, 1fr); /* minmax(0,…) lets long text wrap instead of widening. */
+  gap: 16px; /* Same rhythm as .fd-main / .nt-main. */
+  min-width: 0; /* Never push the app grid wider than the viewport. */
+}
+
+/* Page title, same size as the feed and tray titles. */
+.dm-title {
+  font-size: 1.75rem; /* Matches .fd-title / .nt-title. */
+  margin-bottom: 12px; /* Space above the list. */
+}
+
+/* Muted helper/empty lines. */
+.dm-state {
+  color: var(--ink-3); /* Tertiary ink = UI text, not content. */
+}
+
+/* ---- Inbox --------------------------------------------------------------- */
+
+/* One bordered card of rows, like the notification tray. */
+.dm-list {
+  margin: 0; /* Reset UA list margin. */
+  padding: 0; /* Rows carry their own padding. */
+  list-style: none; /* Rows, not bullets. */
+  border: 1px solid var(--line); /* Card edge shared with feed and tray. */
+  border-radius: var(--r-md); /* Product corner. */
+  background: var(--surface); /* Card on the ground colour. */
+  overflow: hidden; /* Clips row hover backgrounds to the corners. */
+}
+
+/* Hairline between rows. */
+.dm-list li + li {
+  border-top: 1px solid var(--line-soft); /* Softer than the card edge. */
+}
+
+/* A row is one big link: avatar, name/preview, badge. */
+.dm-row {
+  display: flex; /* Horizontal row. */
+  align-items: center; /* Avatar and badge centre on the text block. */
+  gap: 12px; /* Breathing room between the three parts. */
+  padding: 12px 14px; /* ≥44px tap target with the avatar. */
+  color: inherit; /* Not link-blue. */
+  text-decoration: none; /* The whole row is the affordance. */
+}
+
+/* Hover/focus feedback. */
+.dm-row:hover,
+.dm-row:focus-visible {
+  background: var(--surface-2); /* Subtle lift. */
+}
+
+/* The open thread. */
+.dm-row--on {
+  background: var(--spruce-tint); /* Brand tint marks selection. */
+}
+
+/* Name + preview stack; shrinks so the badge never wraps. */
+.dm-row__body {
+  display: flex; /* Stack. */
+  flex-direction: column; /* Name above preview. */
+  min-width: 0; /* Allows ellipsis on the preview. */
+  flex: 1; /* Takes the free space. */
+}
+
+/* Name left, age right. */
+.dm-row__top {
+  display: flex; /* One line. */
+  justify-content: space-between; /* Age to the edge. */
+  gap: 8px; /* Never touching. */
+}
+
+/* The other person's name. */
+.dm-row__name {
+  font-weight: 600; /* Scannable. */
+  overflow: hidden; /* Long names truncate… */
+  text-overflow: ellipsis; /* …with an ellipsis… */
+  white-space: nowrap; /* …on one line. */
+}
+
+/* Unread threads read bolder. */
+.dm-row--unread .dm-row__preview {
+  color: var(--ink); /* Full ink when there is something new. */
+  font-weight: 600; /* Matches the badge's urgency. */
+}
+
+/* "3m", "2h". */
+.dm-row__age {
+  color: var(--ink-3); /* Secondary information. */
+  font-size: 0.8125rem; /* Smaller than the name. */
+  flex-shrink: 0; /* Never squeezed. */
+}
+
+/* Last message, one line. */
+.dm-row__preview {
+  color: var(--ink-2); /* Read state: quieter. */
+  font-size: 0.875rem; /* Supporting text. */
+  overflow: hidden; /* Truncate… */
+  text-overflow: ellipsis; /* …with ellipsis… */
+  white-space: nowrap; /* …to one line. */
+}
+
+/* Unread count pill. */
+.dm-row__badge {
+  min-width: 22px; /* Round for single digits. */
+  padding: 2px 7px; /* Pill for two digits. */
+  border-radius: 999px; /* Pill shape. */
+  background: var(--spruce); /* Brand colour = attention. */
+  color: var(--on-dark); /* Contrast on spruce. */
+  font-size: 0.75rem; /* Compact. */
+  text-align: center; /* Digits centred. */
+}
+
+/* Initials circle (inbox and thread header). */
+.dm-avatar {
+  display: inline-grid; /* Centres the letters. */
+  place-items: center; /* Both axes. */
+  width: 36px; /* Fixed size… */
+  height: 36px; /* …so rows align. */
+  flex-shrink: 0; /* Never squashed by long names. */
+  border-radius: 50%; /* Circle. */
+  background: var(--spruce-tint); /* Brand-tinted placeholder. */
+  color: var(--spruce-deep); /* Readable on the tint. */
+  font-size: 0.8125rem; /* Two letters fit. */
+  font-weight: 600; /* Legible at small size. */
+}
+
+/* ---- Thread -------------------------------------------------------------- */
+
+/* Header, scrolling messages, composer — a column the height of the viewport. */
+.dm-thread {
+  display: flex; /* Column layout. */
+  flex-direction: column; /* Top to bottom. */
+  min-width: 0; /* Long words wrap. */
+  height: calc(100vh - 140px); /* Fills the screen under the top bar; the list scrolls, not the page. */
+  min-height: 420px; /* Usable on short windows. */
+  border: 1px solid var(--line); /* Same card edge as the inbox. */
+  border-radius: var(--r-md); /* Product corner. */
+  background: var(--surface); /* Card. */
+}
+
+/* Empty-selection placeholder centres its line. */
+.dm-thread--empty {
+  align-items: center; /* Horizontal centre. */
+  justify-content: center; /* Vertical centre. */
+}
+
+/* Thread header row. */
+.dm-thread__head {
+  display: flex; /* One row. */
+  align-items: center; /* Avatar and name aligned. */
+  gap: 10px; /* Spacing. */
+  padding: 12px 14px; /* Same inset as rows. */
+  border-bottom: 1px solid var(--line-soft); /* Separates from messages. */
+  flex-wrap: wrap; /* The status line drops below on narrow screens. */
+}
+
+/* Name links to the profile. */
+.dm-thread__name {
+  font-weight: 600; /* Header weight. */
+  color: inherit; /* Not link-blue. */
+}
+
+/* "Live" / polling notice, pushed right. */
+.dm-live {
+  margin-left: auto; /* Right edge. */
+}
+
+/* Back link: only useful when the inbox is hidden (narrow). */
+.dm-back {
+  display: none; /* Desktop shows both panes. */
+}
+
+/* The scrolling message area. */
+.dm-scroll {
+  flex: 1; /* Takes all spare height. */
+  overflow-y: auto; /* Scrolls inside the card. */
+  padding: 14px; /* Inset from the card edge. */
+  display: flex; /* Stack. */
+  flex-direction: column; /* Older button, notices, list. */
+  gap: 10px; /* Rhythm. */
+}
+
+/* "Load older" centred above the list. */
+.dm-older {
+  align-self: center; /* Centred. */
+}
+
+/* Message list. */
+.dm-messages {
+  margin: 0; /* Reset. */
+  padding: 0; /* Reset. */
+  list-style: none; /* Bubbles, not numbers. */
+  display: flex; /* Stack. */
+  flex-direction: column; /* Oldest at top. */
+  gap: 8px; /* Space between bubbles. */
+}
+
+/* Their bubble: left. */
+.dm-msg {
+  align-self: flex-start; /* Left side. */
+  max-width: min(75%, 560px); /* Readable line length. */
+  padding: 8px 12px; /* Bubble inset. */
+  border-radius: 12px; /* Softer than cards: conversational. */
+  background: var(--surface-2); /* Neutral bubble. */
+  border: 1px solid var(--line-soft); /* Visible on white. */
+}
+
+/* My bubble: right, brand colour. */
+.dm-msg--mine {
+  align-self: flex-end; /* Right side. */
+  background: var(--spruce); /* Mine stands out. */
+  border-color: var(--spruce); /* No mismatched edge. */
+  color: var(--on-dark); /* Contrast on spruce. */
+}
+
+/* Message body. */
+.dm-msg__text {
+  margin: 0; /* Bubble padding is the spacing. */
+  white-space: pre-wrap; /* Keeps the sender's line breaks. */
+  overflow-wrap: anywhere; /* A long URL never overflows the bubble. */
+}
+
+/* "2m" under the text. */
+.dm-msg__time {
+  display: block; /* Own line. */
+  margin-top: 2px; /* Tight to the text. */
+  font-size: 0.6875rem; /* Small. */
+  opacity: 0.75; /* Quiet on both bubble colours. */
+}
+
+/* ---- Composer ------------------------------------------------------------ */
+
+/* Textarea above a footer row. */
+.dm-composer {
+  padding: 12px 14px; /* Same inset as the header. */
+  border-top: 1px solid var(--line-soft); /* Separates from messages. */
+}
+
+/* Fills the width; user can grow it vertically. */
+.dm-composer__input {
+  width: 100%; /* Full width. */
+  resize: vertical; /* Only up/down, never wider than the card. */
+}
+
+/* Counter, error, Send. */
+.dm-composer__foot {
+  display: flex; /* One row. */
+  align-items: center; /* Aligned. */
+  gap: 10px; /* Spacing. */
+  margin-top: 8px; /* Off the textarea. */
+}
+
+/* Counter takes the free space so Send sits right. */
+.dm-count {
+  margin-right: auto; /* Pushes the rest right. */
+  color: var(--ink-3); /* Quiet until over. */
+  font-size: 0.8125rem; /* Small. */
+}
+
+/* Over the cap. */
+.dm-count--over {
+  color: var(--brick); /* Error colour. */
+}
+
+/* Send failure, inline. */
+.dm-send-error {
+  color: var(--brick); /* Error colour. */
+  font-size: 0.875rem; /* Supporting text. */
+}
+
+/* ---- Narrow: one pane at a time ------------------------------------------ */
+@media (max-width: 767.98px) {
+  /* Single column. */
+  .dm-main {
+    grid-template-columns: minmax(0, 1fr); /* One pane. */
+  }
+  /* Thread open: hide the inbox. */
+  .dm-main--thread .dm-inbox {
+    display: none; /* The back link returns to it. */
+  }
+  /* No thread: hide the empty placeholder. */
+  .dm-main:not(.dm-main--thread) .dm-thread {
+    display: none; /* The inbox is the page. */
+  }
+  /* Back link visible when it is the only way back. */
+  .dm-back {
+    display: inline; /* Shown. */
+    flex-basis: 100%; /* Own line above the name. */
+  }
+  /* Shorter chrome on phones (bottom nav). */
+  .dm-thread {
+    height: calc(100vh - 200px); /* Leaves room for the bottom nav bar. */
+  }
+}

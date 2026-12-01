@@ -31,6 +31,8 @@ import { requireAuth } from '../middleware/requireAuth.js';
 import { HttpError, badRequest, asyncHandler } from '../lib/httpError.js';
 // The store seam: memory under test, PostgreSQL in production.
 import * as profiles from '../repositories/profileRepository.js';
+// Side-effect notifications; never throws, so it cannot fail a follow.
+import { notify } from '../services/notify.js';
 
 // Exported by name, like authRouter, so server.js imports read the same.
 export const usersRouter = Router();
@@ -314,6 +316,9 @@ usersRouter.post(
     if (!(await profiles.findProfile(id))) throw userNotFound();
     // true = new edge, false = already following.
     const created = await profiles.follow(req.user.id, id);
+    // Ring the followed user's bell only for a NEW edge (a repeat follow is a
+    // 200 no-op). Entity = the follower, so the notification links to them.
+    if (created) await notify({ recipientId: id, type: 'NEW_FOLLOWER', actorId: req.user.id, entityType: 'USER', entityId: req.user.id });
     // 201 vs 200 lets a client tell "followed" from "already was"; no body,
     // as in the donor — the UI updates optimistically.
     res.status(created ? 201 : 200).end();
