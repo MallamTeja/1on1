@@ -1,62 +1,176 @@
 /* ==========================================================================
-   1on1 — design tokens and shared primitives.
-
-   The product's primitive is the session: a bounded block of someone's time.
-   So the visual system is built out of time — monospaced clock labels, tabular
-   numerals, hairlines that read as calendar gridlines, and one repeated
-   element (the "slot block") that carries a duration on its left edge.
-   ========================================================================== */
+ * 1on1 — design tokens and shared primitives.
+ *
+ * The product's primitive is the session: a bounded block of someone's time.
+ * So the visual system is built out of time — monospaced clock labels, tabular
+ * numerals, hairlines that read as calendar gridlines, and one repeated
+ * element (the "slot block") that carries a duration on its left edge.
+ *
+ * LOAD ORDER MATTERS. This file must be imported before any page stylesheet;
+ * src/main.tsx does that and explains why at length. Short version: the `ui-`
+ * primitives here and the `.ld-` / `.au-` page rules are all single-class
+ * selectors, so they tie on specificity and the cascade is decided by source
+ * order. Nothing in the toolchain enforces it.
+ * ========================================================================== */
 
 :root {
+  /* Opts the browser into light form controls, scrollbars and autofill only.
+   * There is no dark token set in this file, so declaring `light dark` would
+   * hand the UA permission to invert native controls that the CSS below could
+   * not follow — producing a dark scrollbar on a light page. */
   color-scheme: light;
 
   /* Ground and ink — neutrals biased slightly green-cool, never pure grey. */
+  /* The green-cool bias is what lets --line read as a calendar rule sitting
+   * next to --spruce rather than as a generic UI border; a pure grey goes
+   * visibly cold and dirty beside the brand colour. */
+  /* The page floor. Never white, so white surfaces read as raised cards. */
   --ground: #f1f4f2;
+  /* One step below the floor, for wells and inset areas. */
   --ground-sunk: #e7ebe9;
+  /* Card and input white. The only pure white in the palette. */
   --surface: #ffffff;
+  /* A barely-off white for secondary bands inside a card, so a subdivision is
+   * visible without spending a border on it. */
   --surface-2: #f7f9f8;
+  /* The outer frame weight. */
   --line: #d2dad7;
+  /* The INTERNAL division weight, deliberately lighter than --line. The
+   * two-tone rule is the whole hairline system: a card's frame is darker than
+   * the divisions inside it, which is what stops a dense grid reading as a
+   * wireframe. */
   --line-soft: #e3e9e6;
+  /* Body and heading text. Near-black, not black — pure #000 on an off-white
+   * ground reads as a harsher contrast than the design wants. */
   --ink: #121716;
+  /* Secondary text: meta lines, table cells, field labels. */
   --ink-2: #4d5a57;
+  /* Tertiary: placeholders, eyebrows, durations. The lightest text that still
+   * passes contrast on --surface; do not use it on --spruce-deep. */
   --ink-3: #7d8985;
 
   /* Accents: spruce is the brand and the confirmed state — the good state is
-     the brand state. Clay marks paid and pending. Brick marks cancelled. */
+   * the brand state. Clay marks paid and pending. Brick marks cancelled. */
+  /* Tying "confirmed" to the brand colour is a deliberate semantic choice: it
+   * means the product's healthiest state is also its most on-brand one, so a
+   * screen full of confirmed sessions looks like the product rather than like
+   * a wall of green success alerts. */
   --spruce: #14564a;
+  /* The darker press/hover state, and the auth panel's ground. */
   --spruce-deep: #0d3f36;
+  /* UNUSED — zero var() consumers anywhere in the project. Kept as the
+   * lighter rung of the spruce ramp for a raised-on-dark surface that has not
+   * been needed yet. Do not assume anything depends on it. */
   --spruce-lift: #1c6f5f;
+  /* The pale wash behind a confirmed pill, and the focus ring's fill. */
   --spruce-tint: #dfeae6;
+  /* The only spruce that is legible ON --spruce-deep — used for the dark
+   * panel's wordmark and slot stripes. */
   --spruce-glow: #8fd3c1;
+  /* Paid and pending. A warm hue was chosen over amber/yellow because yellow
+   * fails contrast at this text size on a light ground. */
   --clay: #97591f;
+  /* The pale wash behind a pending/paid pill. Light enough that --ink-2 body
+   * text still passes contrast on top of it. */
   --clay-tint: #f3e7d8;
+  /* Cancelled and invalid. Distinct from clay in hue, not just lightness, so
+   * the two are separable without colour vision. */
   --brick: #8c3a2e;
+  /* Same role as --clay-tint, for the invalid-field focus ring. */
   --brick-tint: #f5e2de;
 
   /* On dark spruce panels. */
+  /* Two rungs only. The alternative — a full --on-dark-3 ramp mirroring the
+   * ink scale — was rejected because the dark panel carries marketing copy,
+   * not data tables, and never needs a third tier. */
   --on-dark: #eaf1ee;
   --on-dark-2: #9db8b0;
 
   /* Type */
+  /* Three families, each with a job: display for headings, body for prose,
+   * mono for anything that is a time, a number or a label. The mono is not
+   * decorative — it is how the design says "this is a measurement". */
+  /* Archivo is requested WITH its `wdth` variable axis in index.html; the
+   * font-stretch declarations below depend on that and fail silently without
+   * it. See the webfont comment in frontend/index.html. */
   --display: "Archivo", "Helvetica Neue", Arial, sans-serif;
+  /* Every stack ends in a real installed face, never a bare `sans-serif`
+   * alone: `display: swap` in the font request means the fallback IS visible
+   * for the first paint, so it has to be a deliberate choice rather than
+   * whatever the browser defaults to. */
   --body: "Instrument Sans", "Helvetica Neue", Arial, sans-serif;
+  /* `ui-monospace` first among the fallbacks so a machine without IBM Plex
+   * Mono still gets the platform's designed mono rather than Courier. */
   --mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
 
+  /* UNUSED — zero var() consumers. The scale advertises a display step that
+   * no heading actually uses: .ld-hero__title, .au-title and .au-panel__title
+   * each hand-roll their own font-size instead. The ramp's top rung is
+   * therefore decorative; either adopt it or drop it, but do not assume a
+   * heading changes when you edit it. */
   --step-display: clamp(2.6rem, 4.4vw, 4rem);
+  /* clamp() rather than a media-query ladder, so section headings scale
+   * continuously with the viewport instead of stepping at breakpoints. */
   --step-h2: clamp(1.9rem, 2.6vw, 2.5rem);
+  /* Fixed below h2: the smaller headings are structural labels, and scaling
+   * them with the viewport makes a card's internal hierarchy wobble. */
   --step-h3: 1.4rem;
+  /* 17px — a card title. Just above body so it leads without being a heading. */
   --step-title: 1.0625rem;
+  /* 15px, not 16px. The body face runs optically large, so 16px reads heavy
+   * at this line-height. */
   --step-body: 0.9375rem;
+  /* 13px — meta lines and hints. The floor for sans text in this design. */
   --step-small: 0.8125rem;
+  /* The mono eyebrow size. Small enough that it needs the letter-spacing the
+   * .ui-label rule adds to stay readable. */
   --step-label: 0.6875rem;
 
   /* Rhythm — 4px base. Radii stay tight; this is a calendar, not a bubble. */
+  /* Tight radii are a genuine design constraint, not a preference: a slot
+   * block is meant to read as a ruled block of time, and a large radius makes
+   * it read as a chat bubble or a generic card. */
   --r-sm: 3px;
+  /* The default. Inputs, buttons and slot blocks all share it so a form reads
+   * as one assembly. */
   --r-md: 5px;
+  /* Cards only. Deliberately still small — see the note above about not
+   * looking like a bubble. */
   --r-lg: 8px;
+  /* The content measure. Every .ui-shell shares it so the nav, the hero and
+   * the footer align on one invisible column, which is what makes the
+   * full-bleed hairlines look deliberate. */
   --shell: 1240px;
+
+  /* ---- Logged-in landing tokens (wave 2026-12-01), from 1on1_sb index.css.
+   * The ported appShell.css, dashboard.css and profile.css use these. They
+   * live here, not in those files, because page stylesheets define zero
+   * custom properties (CLAUDE.md, frontend conventions). */
+  /* A 4px spacing scale. Named steps instead of raw px, so the signed-in
+   * pages keep one rhythm. */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-12: 48px;
+  --space-16: 64px;
+  /* Page side padding. Fluid so a phone keeps 16px and a desktop gets 32px
+   * without a breakpoint per page. */
+  --gutter: clamp(16px, 4vw, 32px);
+  /* Line length for running text (bio, empty states); about 68 characters
+   * is the comfortable reading measure. */
+  --measure: 68ch;
+  /* Minimum touch-target size (WCAG 2.5.5 / Apple HIG 44pt) for the shell's
+   * icon buttons and nav items. */
+  --tap: 44px;
 }
 
+/* border-box on everything including pseudo-elements, so a declared width is
+ * the width you get once padding and border are added. The pseudo-element half
+ * matters here because the hairline dividers and the "or" rules are drawn with
+ * ::before / ::after. */
 *,
 *::before,
 *::after {
@@ -64,43 +178,85 @@
 }
 
 html {
+  /* Stops iOS Safari inflating text when the device rotates to landscape,
+   * which would break the hand-measured `ch` line lengths on the landing page.
+   * 100% (not `none`) so the user's own zoom still works. */
   -webkit-text-size-adjust: 100%;
 }
 
 body {
+  /* The UA's default 8px body margin would leave a gap outside every
+   * full-bleed section and make the hairlines stop short of the edge. */
   margin: 0;
-  /* Off-canvas fixed panels (the assistant drawer, etc.) still count toward
-     the page's scrollable area even when translated past the viewport edge,
-     which would otherwise let a phone-width page scroll sideways onto blank
-     space. Nothing in this layout scrolls horizontally on purpose. */
+  /* Defensive only. NOTE: this was previously justified here by "off-canvas
+   * fixed panels (the assistant drawer)" — there is no `position: fixed` and
+   * no off-canvas element anywhere in frontend/src today, so that reason is
+   * not the one in force. What remains true is the intent: nothing in this
+   * layout is meant to scroll horizontally, so a sideways scrollbar is always
+   * a bug, and this hides the symptom. It also silently clips any future
+   * intentional horizontal scroller, so check here first if one stops working. */
   overflow-x: hidden;
   background: var(--ground);
   color: var(--ink);
   font-family: var(--body);
   font-size: var(--step-body);
+  /* 1.55 is generous for a UI, chosen because the landing page is long-form
+   * marketing prose rather than dense application text. */
   line-height: 1.55;
+  /* Thins the strokes on macOS so Instrument Sans at 15px matches the weight
+   * it was designed at, instead of rendering a step bolder. */
   -webkit-font-smoothing: antialiased;
+  /* Asks for kerning and ligatures. Safe here because the whole page is short
+   * UI text; on a very long document this can measurably delay first paint. */
   text-rendering: optimizeLegibility;
 }
 
+/* All four heading levels share one treatment. The hierarchy is carried by
+ * SIZE alone (the --step-* ramp), not by weight or family changes, so a
+ * heading can be re-levelled for semantics without changing how it looks. */
 h1,
 h2,
 h3,
 h4 {
+  /* UA heading margins collapse unpredictably between siblings; every layout
+   * here sets its own spacing with flex/grid `gap` instead. */
   margin: 0;
   font-family: var(--display);
   font-weight: 700;
+  /* Requires Archivo's `wdth` variable axis (requested in index.html). On a
+   * static Archivo this declaration is silently ignored — the headings still
+   * render, just at normal width, and the design loses its character with
+   * nothing in the console to say why. The width ladder across the project is
+   * 112% (wordmark, step verbs) → 115% (here) → 116% (auth titles) → 118%
+   * (landing hero): the wider the type, the more load-bearing the line. */
   font-stretch: 115%;
+  /* The PAIRED correction for the widening above. Stretching glyphs also
+   * stretches their sidebearings, so without negative tracking a 115% heading
+   * looks loose rather than wide. The two declarations only look right
+   * together — change one and you must retune the other. */
   letter-spacing: -0.018em;
+  /* Tight enough that a two-line headline reads as one block. Safe only
+   * because the display face has short descenders. */
   line-height: 1.06;
+  /* Evens out the line lengths of a wrapped heading so the last line is not a
+   * single orphan word. Only affordable on short text — see `pretty` for
+   * paragraphs below. */
   text-wrap: balance;
 }
 
 p {
+  /* Same reason as headings: spacing is owned by the container's `gap`. */
   margin: 0;
+  /* `pretty`, not `balance`. Both avoid orphans, but `balance` re-flows the
+   * whole block and is expensive on long paragraphs; `pretty` only fixes the
+   * last few lines, which is the visible part. */
   text-wrap: pretty;
 }
 
+/* Every list in this design is a layout container (a week, a set of steps, a
+ * feature list), never a bulleted prose list — so the markers are removed
+ * globally rather than per-list. Where a list still needs a leading mark, it
+ * is drawn as a border stripe (see .ui-field__error) rather than a bullet. */
 ul,
 ol {
   margin: 0;
@@ -110,13 +266,24 @@ ol {
 
 a {
   color: var(--spruce);
+  /* Underlines are removed globally because most links here are navigation
+   * and buttons, not inline prose links. Inline links inside body copy must
+   * therefore re-add their own affordance rather than relying on colour alone. */
   text-decoration: none;
 }
 
+/* Element-qualified at (0,1,1), which means page rules like `.ld-nav__links a`
+ * TIE with it rather than beating it — and the tie is broken by source order.
+ * That is why the page stylesheets had to write their hover states at (0,2,1)
+ * with an explicit `:hover` to win reliably. */
 a:hover {
   color: var(--spruce-deep);
 }
 
+/* Form controls do not inherit font or colour from body by default — they use
+ * a UA-supplied system font. Without this, every input and button would render
+ * in the browser's own face and the design would fracture at exactly the
+ * places the user has to interact with it. */
 button,
 input,
 textarea,
@@ -127,24 +294,60 @@ select {
 
 img,
 svg {
+  /* Kills the ~4px descender gap that inline-level replaced elements leave
+   * under themselves, which otherwise shows up as an unexplained offset under
+   * every icon. */
   display: block;
+  /* No image assets ship today, but this keeps a future one from overflowing
+   * its column. */
   max-width: 100%;
 }
 
+/* Global keyboard focus ring, deliberately `:focus-visible` and not `:focus`
+ * so a mouse click does not leave a ring behind on a button.
+ *
+ * Position in the file is load-bearing: at (0,1,0) the `border-radius` here
+ * ties with every .ui-btn / .ld-chip / .au-google radius rule, and because
+ * this block sits ABOVE all of them it loses every tie. So that radius only
+ * ever reaches elements with no radius of their own — the bare anchors in the
+ * nav and footer. Move this block to the end of the file and every focused
+ * button would suddenly round to 3px. */
 :focus-visible {
+  /* 2px, not 1px: at 1px the ring is lost against the --line borders it sits
+   * next to, which defeats the point of a focus indicator. */
   outline: 2px solid var(--spruce);
+  /* Offset so the ring sits clear of the element's own border rather than on
+   * top of it. */
   outline-offset: 2px;
   border-radius: var(--r-sm);
 }
 
 /* --------------------------------------------------------------------------
-   Shared primitives — every class here is prefixed ui- so page stylesheets
-   can never collide with them on specificity.
-   -------------------------------------------------------------------------- */
+ * Shared primitives — every class here is prefixed ui-.
+ *
+ * The prefix prevents ACCIDENTAL collisions with the page namespaces (.ld-,
+ * .au-); it does NOT and cannot affect specificity. Every class here is a
+ * single-class selector at (0,1,0), exactly like the page rules, so the two
+ * sets collide by design and the winner is decided by source order — which is
+ * what src/main.tsx's import ordering exists to guarantee.
+ *
+ * (An earlier version of this header claimed the prefix meant page
+ * stylesheets "can never collide with them on specificity". That was wrong,
+ * and believing it would make the import-order requirement look pointless.
+ * Page stylesheets also override these primitives deliberately and at HIGHER
+ * specificity via descendant selectors — see .ld-loop__return .ui-label,
+ * .ld-assist__gate .ui-btn, .ld-nav__actions .ui-btn and .ld-nav
+ * .brand__word. Those are intentional, and the prefix is what makes them
+ * legible as intentional rather than accidental.)
+ * -------------------------------------------------------------------------- */
 
+/* The content measure, shared by every full-width section so they all align
+ * on one invisible column. */
 .ui-shell {
   width: 100%;
   max-width: var(--shell);
+  /* auto side margins are what centre it; `padding` below is the gutter that
+   * keeps text off the glass on narrow screens. */
   margin: 0 auto;
   padding: 0 32px;
 }
@@ -155,77 +358,122 @@ svg {
   font-family: var(--mono);
   font-size: var(--step-label);
   font-weight: 500;
+  /* Wide tracking is mandatory at this size, not stylistic: uppercase mono at
+   * 11px is genuinely hard to read set solid. */
   letter-spacing: 0.13em;
   text-transform: uppercase;
   color: var(--ink-3);
 }
 
+/* Tabular numerals. Applied to every number that sits in a column — times,
+ * dates, prices, refund percentages — so digits occupy identical widths and
+ * do not jitter as values change. The effect is invisible on a single row and
+ * obvious in a stack, which is why it is easy to forget and worth a class. */
 .ui-num {
   font-family: var(--mono);
   font-variant-numeric: tabular-nums;
 }
 
 /* Full-bleed hairline — the page's calendar gridline. */
+/* A real <hr> element rather than a border-top on each section, so the break
+ * is announced as a thematic break to assistive tech as well as drawn. The
+ * landing page uses eight of them as its section separators, which is the
+ * same 1px rule that divides hours in a day view. */
 .ui-rule {
   height: 1px;
+  /* The UA draws an <hr> as a 3D inset border, not as a line; zeroing the
+   * border and painting the background is what produces an actual 1px rule. */
   border: 0;
   margin: 0;
   background: var(--line);
 }
 
 .ui-btn {
+  /* inline-flex so the button hugs its label but can still centre an icon
+   * beside it; `flex` would stretch it to full width everywhere. */
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  /* The icon-to-label gap, set here so no button has to space its own icon. */
   gap: 8px;
+  /* 46px is the desktop floor for a comfortable pointer target. The --sm
+   * variant drops to 34px and is pulled back up to 44px on phones. */
   min-height: 46px;
   padding: 0 22px;
+  /* TRANSPARENT, not none. This reserves the 1px border box so the --ghost
+   * variant can add a visible border without any button changing size, and so
+   * the border-color transition below has a value to animate from. Remove it
+   * and ghost buttons become 2px taller than filled ones. */
   border: 1px solid transparent;
   border-radius: var(--r-md);
   background: var(--spruce);
+  /* Literal white rather than a token: this is white-on-brand, which is fixed
+   * regardless of what the neutral ramp does. */
   color: #fff;
   font-family: var(--body);
   font-size: var(--step-body);
   font-weight: 600;
   letter-spacing: -0.005em;
   cursor: pointer;
+  /* Only the three properties that actually change on hover are listed;
+   * `transition: all` would also animate layout properties and cost a
+   * recalculation on every state change. */
   transition: background 140ms ease, border-color 140ms ease, color 140ms ease;
 }
 
+/* (0,2,0). Note this OUTRANKS .ui-btn--ghost's (0,1,0) background, which is
+ * the entire reason the --ghost:hover rule below has to exist. */
 .ui-btn:hover {
   background: var(--spruce-deep);
+  /* Restated so a ghost button that inherits a different colour still goes
+   * white if it ever falls through to this rule. */
   color: #fff;
 }
 
 .ui-btn--ghost {
+  /* At (0,1,0) this LOSES to .ui-btn:hover (0,2,0) above — so on its own a
+   * ghost button would flood spruce on hover. The --ghost:hover rule that
+   * follows is the fix, and it works only because it is written after line
+   * .ui-btn:hover. Hoist it above and every ghost button floods on hover. */
   background: transparent;
   border-color: var(--line);
   color: var(--ink);
 }
 
+/* Ties .ui-btn:hover at (0,2,0) and wins purely on being later in the file. */
 .ui-btn--ghost:hover {
   background: var(--surface);
   border-color: var(--ink-3);
   color: var(--ink);
 }
 
+/* Full-width submit, used by both auth forms. A modifier rather than a rule on
+ * .au-submit so the behaviour is available to any future form. */
 .ui-btn--block {
   width: 100%;
 }
 
 .ui-btn--sm {
+  /* 34px is a pointer-only size; the 720px block at the bottom of this file
+   * raises it to 44px because 34px is not a reliable thumb target. */
   min-height: 34px;
   padding: 0 14px;
   font-size: var(--step-small);
 }
 
 /* Status pill: state reads as form as well as colour. */
+/* Encoding state in shape as well as hue is what keeps the four states
+ * distinguishable without colour vision — the same principle drives the
+ * dashed border on group slots in landing.css. */
 .ui-pill {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  /* Asymmetric: less padding on the left because the ::before dot already
+   * occupies optical space there. */
   padding: 3px 9px 3px 7px;
   border: 1px solid var(--line);
+  /* 999px, not 50%, is the standard trick for a true pill at any height. */
   border-radius: 999px;
   background: var(--surface);
   font-family: var(--mono);
@@ -234,65 +482,116 @@ svg {
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--ink-2);
+  /* A wrapped status pill reads as two broken pills. */
   white-space: nowrap;
 }
 
+/* The status dot. */
 .ui-pill::before {
+  /* Mandatory: a pseudo-element with no `content` generates no box at all. */
   content: "";
   width: 6px;
   height: 6px;
   border-radius: 999px;
+  /* currentColor is why each state modifier below only has to set `color` and
+   * never touches the dot. Hard-coding a colour here would fork four rules
+   * into eight and guarantee they drift. */
   background: currentColor;
 }
 
+/* The four state modifiers. Note the deliberate asymmetry: `background` uses
+ * the flat hand-tuned --*-tint tokens while `border-color` is DERIVED with
+ * color-mix. That looks like an oversight and is not — the tints were picked
+ * by eye, the borders are computed from them.
+ *
+ * `in oklab` on every mix below, never the sRGB default: these all blend a
+ * saturated accent into the neutral --line, and sRGB interpolation dips
+ * through a darker, desaturated midpoint, so a 30% mix comes out visibly
+ * muddier and heavier than 30% promises. oklab is perceptually uniform, so
+ * the percentage reads as the percentage. Drop `in oklab` and every accent
+ * border in the project shifts at once, with no error. */
+
+/* UNEXERCISED: no .tsx renders this modifier today (only --free is used).
+ * It is staged API surface for the unbuilt dashboard, not dead code — but do
+ * not treat it as proven. */
 .ui-pill--confirmed {
+  /* A TINTED --line, not the accent itself, so a row of mixed-state pills
+   * still reads as one calendar grid rather than four coloured chips. */
   border-color: color-mix(in oklab, var(--spruce) 30%, var(--line));
   background: var(--spruce-tint);
   color: var(--spruce);
 }
 
+/* UNEXERCISED — see the note on --confirmed. */
 .ui-pill--pending {
   border-color: color-mix(in oklab, var(--clay) 28%, var(--line));
   background: var(--clay-tint);
   color: var(--clay);
 }
 
+/* The only pill state actually rendered today (landing page availability). */
 .ui-pill--free {
+  /* A lower mix than --confirmed because this variant keeps the white
+   * --surface background, so its border does not have a tint to sit against
+   * and reads heavier at the same percentage. */
   border-color: color-mix(in oklab, var(--spruce) 24%, var(--line));
   color: var(--spruce);
 }
 
+/* UNEXERCISED — see the note on --confirmed. */
 .ui-pill--paid {
   border-color: color-mix(in oklab, var(--clay) 24%, var(--line));
   color: var(--clay);
 }
 
 /* ---- The signature element: a slot block. ---------------------------------
-   A bounded piece of time. The left edge carries the clock; a 3px stripe
-   encodes what kind of slot it is. Used on every screen in the product. */
+ * A bounded piece of time. The left edge carries the clock; a 3px stripe
+ * encodes what kind of slot it is. Used on every screen in the product. */
 
 .ui-slot {
   display: flex;
   gap: 14px;
   width: 100%;
+  /* ZERO left padding, deliberately. The __edge child supplies its own left
+   * padding around the 3px stripe, and any padding here would push the stripe
+   * inboard off the block's edge. This is one of three coupled declarations —
+   * see the negative margin and `overflow: hidden` below. */
   padding: 12px 14px 12px 0;
   border: 1px solid var(--line);
   border-radius: var(--r-md);
   background: var(--surface);
+  /* Explicit because the block is often a <button>, which centres its text by
+   * default. */
   text-align: left;
+  /* The third of the three coupled declarations: it clips the stripe's 1px
+   * overhang back to the border-radius. Without it the stripe bleeds square
+   * out of a rounded corner. */
   overflow: hidden;
 }
 
 .ui-slot__edge {
+  /* Never shrink: the clock column must keep its width so every title down a
+   * column starts at the same x-offset. Ragged title starts were the thing
+   * that made the first port of this design look untidy. */
   flex: 0 0 auto;
+  /* Stretch so the 3px stripe runs the full height of the block rather than
+   * only as tall as the two lines of text inside it. */
   align-self: stretch;
   display: flex;
   flex-direction: column;
   justify-content: center;
   gap: 2px;
   min-width: 78px;
+  /* Asymmetric: 17px on the left to clear the 3px stripe optically. */
   padding: 0 14px 0 17px;
+  /* The duration stripe — the element's signature. Recoloured by the variant
+   * modifiers below to encode what kind of slot this is. */
   border-left: 3px solid var(--spruce);
+  /* The second coupled declaration: pulls the stripe 1px left, OVER the
+   * parent's own 1px border, so it sits flush on the outer edge instead of
+   * floating 1px inboard. Together with the parent's zero left-padding and
+   * `overflow: hidden`, these three lines are one mechanism — change any one
+   * and the stripe either detaches from the edge or bleeds out of the corner. */
   margin-left: -1px;
 }
 
@@ -300,8 +599,11 @@ svg {
   font-family: var(--mono);
   font-size: var(--step-small);
   font-weight: 500;
+  /* Tabular here as well as in .ui-num, because a slot's time is the most
+   * column-aligned number in the product. */
   font-variant-numeric: tabular-nums;
   color: var(--ink);
+  /* A wrapped "09:00" is unreadable. */
   white-space: nowrap;
 }
 
@@ -309,11 +611,17 @@ svg {
   font-family: var(--mono);
   font-size: var(--step-label);
   letter-spacing: 0.06em;
+  /* Deliberately quieter than the time above it: the duration is secondary
+   * information sharing one column with the primary. */
   color: var(--ink-3);
   white-space: nowrap;
 }
 
 .ui-slot__body {
+  /* min-width: 0 is required for the flex child to be allowed to shrink below
+   * its content's intrinsic width. Without it a long title forces the whole
+   * slot wider than its container and the grid overflows. This is the single
+   * most common flexbox trap in this file. */
   min-width: 0;
   flex: 1;
   display: flex;
@@ -336,6 +644,8 @@ svg {
 .ui-slot__badge {
   display: flex;
   gap: 6px;
+  /* A little extra separation from the meta line above, because a pill's
+   * optical top sits higher than its box. */
   margin-top: 5px;
 }
 
@@ -344,10 +654,17 @@ svg {
   display: flex;
   align-items: center;
   gap: 8px;
+  /* Centred against the whole block rather than the text baseline, because
+   * trailing content is usually a control, not a line of copy. */
   align-self: center;
 }
 
+/* UNEXERCISED: SlotBlock.tsx declares "pending" and "muted" in its
+ * SlotVariant union, but only "dark" is passed anywhere today. These are
+ * staged API surface for the unbuilt dashboard — reachable, not orphaned. */
 .ui-slot--pending .ui-slot__edge {
+  /* Only the stripe changes. The rest of the block stays neutral so a mixed
+   * list still reads as one grid. */
   border-left-color: var(--clay);
 }
 
@@ -356,15 +673,24 @@ svg {
 }
 
 .ui-slot--muted .ui-slot__edge {
+  /* Stripe drops to the line weight, so a muted slot reads as furniture
+   * rather than as a slot in a state. */
   border-left-color: var(--line);
 }
 
+/* The dark variant, for slots sitting on a spruce panel (the auth shell). */
 .ui-slot--dark {
+  /* Raw rgba rather than tokens, deliberately: these are TRANSLUCENT overlays
+   * that must pick up whatever spruce depth is behind them — --spruce-deep on
+   * the auth panel, --spruce elsewhere. A solid token cannot do that. The
+   * rejected alternative was adding six more --on-dark-* tokens, one per
+   * surface depth, which multiplies the palette to serve one effect. */
   border-color: rgba(143, 211, 193, 0.28);
   background: rgba(255, 255, 255, 0.05);
 }
 
 .ui-slot--dark .ui-slot__edge {
+  /* --spruce-glow because the normal --spruce stripe is invisible on spruce. */
   border-left-color: var(--spruce-glow);
 }
 
@@ -380,10 +706,15 @@ svg {
 
 /* ---- Wordmark ---- */
 
+/* The base rule IS the light tone. Brand.tsx emits `brand brand--light` for
+ * the default, but there is deliberately no `.brand--light` rule — only
+ * `.brand--dark` exists, as an override of these values. */
 .brand {
   display: inline-flex;
   align-items: center;
   gap: 9px;
+  /* Sets the colour that the mark's `fill="currentColor"` plate inherits,
+   * which is how one SVG serves both tones. */
   color: var(--spruce);
 }
 
@@ -393,31 +724,47 @@ svg {
 
 .brand__mark {
   flex: 0 0 auto;
+  /* Matches the rx="5" on the SVG's own plate at its rendered scale, so a
+   * browser that antialiases the SVG corner differently still clips clean. */
   border-radius: var(--r-sm);
 }
 
 .brand__word {
   font-family: var(--display);
+  /* A literal rem rather than a --step-* token: the wordmark's size is a
+   * drawn decision tied to the mark beside it, not a rung on the type scale. */
   font-size: 1.28rem;
   font-weight: 800;
+  /* The narrowest width in the project's 112 → 118% ladder. Needs Archivo's
+   * `wdth` axis; silently ignored without it. */
   font-stretch: 112%;
+  /* Tighter than the heading tracking because the wordmark is four glyphs and
+   * must read as a single locked-up unit. */
   letter-spacing: -0.03em;
   color: var(--ink);
 }
 
 .brand__join {
+  /* The mono "on" between two display numerals — the whole wordmark concept.
+   * It is a separate element because no amount of tracking can change typeface
+   * mid-word. */
   font-family: var(--mono);
+  /* `em`, not rem, so it scales with the wordmark if that size ever changes. */
   font-size: 0.78em;
   font-weight: 500;
   letter-spacing: -0.01em;
   color: var(--spruce);
 }
 
+/* The dark-panel override. Only colours change — geometry is inherited from
+ * the base rule, so the two tones cannot drift apart in size or spacing. */
 .brand--dark {
   color: var(--spruce-glow);
 }
 
 .brand--dark:hover {
+  /* All the way to white: on --spruce-deep there is no darker step available
+   * to signal hover, so the direction inverts. */
   color: #fff;
 }
 
@@ -434,12 +781,17 @@ svg {
 .ui-field {
   display: flex;
   flex-direction: column;
+  /* One gap governs label-to-input and input-to-message spacing, so a field
+   * with an error is the same height as one with a hint. */
   gap: 7px;
 }
 
 .ui-field__top {
   display: flex;
+  /* Baseline, not centre: the label is mono uppercase and the trailing link is
+   * sans, so their boxes differ in height but their baselines must agree. */
   align-items: baseline;
+  /* Pushes the trailing slot ("Forgot it?") to the right edge. */
   justify-content: space-between;
   gap: 12px;
 }
@@ -448,35 +800,63 @@ svg {
   font-family: var(--mono);
   font-size: var(--step-label);
   font-weight: 500;
+  /* Slightly tighter than .ui-label's 0.13em because a field label is read at
+   * a glance rather than scanned as an eyebrow. */
   letter-spacing: 0.11em;
   text-transform: uppercase;
+  /* --ink-2 rather than --ink-3: a form label is functional text, not an
+   * eyebrow, and must stay legible while the user is typing. */
   color: var(--ink-2);
 }
 
 .ui-field__input {
+  /* 48px — two pixels taller than a button, so an input and a submit stacked
+   * in the same column read as different kinds of thing. */
   min-height: 48px;
   padding: 0 14px;
   border: 1px solid var(--line);
   border-radius: var(--r-md);
   background: var(--surface);
   font-size: var(--step-body);
+  /* box-shadow is transitioned because it is the focus ring (see :focus
+   * below) — that ring fades in rather than snapping. */
   transition: border-color 140ms ease, box-shadow 140ms ease;
 }
 
 .ui-field__input::placeholder {
+  /* --ink-3, the lightest text tier, so placeholder text cannot be mistaken
+   * for an entered value. */
   color: var(--ink-3);
 }
 
+/* (0,2,0) — outranks the global :focus-visible ring, which is the point.
+ * Keyed off `:focus`, NOT `:focus-visible`, on purpose: unlike a button, a
+ * clicked text input should show that it holds the caret. */
 .ui-field__input:focus {
+  /* Trades the global outline for a box-shadow ring, so the ring can hug the
+   * 5px border-radius and share the border's 140ms transition — an `outline`
+   * cannot do either.
+   *
+   * CONSEQUENCE: the box-shadow below is now the ONLY focus indicator a
+   * keyboard user gets on every field in both auth forms. Delete it as
+   * decoration and you ship an unfocusable form with `outline: none` still in
+   * force. */
   outline: none;
   border-color: var(--spruce);
   box-shadow: 0 0 0 3px var(--spruce-tint);
 }
 
 .ui-field__input--invalid {
+  /* At (0,1,0) this LOSES to .ui-field__input:focus (0,2,0), so an invalid
+   * field would flash spruce the moment it was focused. The compound rule
+   * below is the fix. */
   border-color: var(--brick);
 }
 
+/* Ties .ui-field__input:focus at (0,2,0); source order is the ONLY thing
+ * keeping the brick ring on a focused invalid field. Move this above that rule
+ * and a field displaying a visible error message glows spruce as though it had
+ * just validated. TextField.tsx is what puts both classes on one element. */
 .ui-field__input--invalid:focus {
   border-color: var(--brick);
   box-shadow: 0 0 0 3px var(--brick-tint);
@@ -488,11 +868,14 @@ svg {
 }
 
 /* Inline field error. Carries the brick stripe so it reads as the same system
-   as a cancelled session, not as a generic browser warning. */
+ * as a cancelled session, not as a generic browser warning. */
 .ui-field__error {
   display: flex;
   gap: 8px;
   padding-left: 9px;
+  /* The stripe-as-bullet idiom: it replaces the list marker removed globally
+   * by the ul/ol reset, and reuses the slot block's left-edge language so an
+   * error reads as part of the same system. */
   border-left: 2px solid var(--brick);
   font-size: var(--step-small);
   font-weight: 500;
@@ -500,14 +883,24 @@ svg {
   color: var(--brick);
 }
 
-/* A screen quietly saying its data is a stand-in rather than live — the
-   feed and search endpoints are still landing, per lib/samples.ts. Clay is
-   the system's "pending / provisional" tone, so this borrows it. */
+/* A screen quietly saying its data is a stand-in rather than live. Clay is the
+ * system's "pending / provisional" tone, so this borrows it.
+ *
+ * UNUSED: nothing renders .ui-notice today. It is staged for the unbuilt feed
+ * and search screens, whose endpoints have not landed.
+ * (An earlier version of this comment cited `lib/samples.ts` as the source of
+ * the stand-in data. That file does not exist and never did — src/lib holds
+ * only api.ts, auth.tsx, types.ts and validate.ts. Do not reintroduce the
+ * reference.) */
 .ui-notice {
   display: flex;
   align-items: baseline;
   gap: 8px;
   padding: 11px 14px;
+  /* DASHED, and mixed at 38% — the highest mix in the file. A dashed border
+   * loses apparent weight to its gaps, so it needs more accent than a solid
+   * one to read as the same clay. The dash itself is the signal: provisional
+   * data gets a provisional frame. */
   border: 1px dashed color-mix(in oklab, var(--clay) 38%, var(--line));
   border-radius: var(--r-md);
   background: var(--clay-tint);
@@ -517,9 +910,21 @@ svg {
 }
 
 .ui-notice strong {
+  /* Only the emphasised span takes full clay; the surrounding text stays
+   * --ink-2 so the notice does not shout. */
   color: var(--clay);
 }
 
+/* The screen-reader-only recipe. Every declaration is load-bearing TOGETHER,
+ * and the failure of any one of them is invisible:
+ * - `display: none` is NOT used, because that would drop the element from
+ * the accessibility tree entirely — the opposite of the goal.
+ * - clip-path: inset(50%) does the hiding without removing it from the tree.
+ * - the 1px box plus the -1px margin keep it out of layout so it cannot
+ * affect a flex/grid gap.
+ * - white-space: nowrap stops long text collapsing to zero height, which in
+ * some engines makes the text skipped rather than announced.
+ * Used by the landing page's table caption. */
 .ui-visually-hidden {
   position: absolute;
   width: 1px;
@@ -532,34 +937,56 @@ svg {
 }
 
 /* --------------------------------------------------------------------------
-   Shared responsive behaviour for the primitives. Page stylesheets handle
-   their own layout; this is only what every screen shares.
-   -------------------------------------------------------------------------- */
+ * Shared responsive behaviour for the primitives. Page stylesheets handle
+ * their own layout; this is only what every screen shares.
+ * -------------------------------------------------------------------------- */
 
 @media (max-width: 720px) {
   .ui-shell {
+    /* Narrower gutter buys back 24px of measure on a phone, where the text is
+     * the whole page. */
     padding: 0 20px;
   }
 
   /* Thumb-sized controls. The compact button is 34px on a desktop pointer,
-     which is too small to hit reliably on a phone. */
+   * which is too small to hit reliably on a phone. */
   .ui-btn--sm {
     min-height: 44px;
     padding: 0 16px;
   }
 
   .ui-slot__edge {
+    /* The clock column gives up 8px so the title has room; it stays fixed-
+     * width, just narrower, because the column alignment still matters. */
     min-width: 70px;
     padding: 0 12px 0 15px;
   }
 }
 
+/* Honours the OS "reduce motion" setting. This governs the only four
+ * transitions in the entire project: .ui-btn, .ui-field__input, .ld-chip and
+ * .au-google. */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
   *::after {
+    /* 0.01ms rather than 0s, deliberately: a zero duration can suppress the
+     * `transitionend` / `animationend` event entirely, so any future JS
+     * awaiting one would hang forever. 0.01ms is imperceptible AND still
+     * fires. */
     animation-duration: 0.01ms !important;
+    /* Duration alone does not stop an `infinite` animation from re-firing
+     * forever — this is the declaration that actually ends a loop. */
     animation-iteration-count: 1 !important;
+    /* Note this zeroes the DURATION, not the transform: .ld-chip:hover's
+     * translateY(-1px) still happens, just instantly. That is the intended
+     * reading of the spec — reduce motion means remove the animation, not
+     * remove state feedback — so do not "fix" it into a transform reset. */
     transition-duration: 0.01ms !important;
   }
+  /* !important on all three is required: they must outrank single-class author
+   * rules like .ld-chip's transition shorthand. This block sits at the end of
+   * index.css, but BOTH page stylesheets load after this file, so without
+   * !important a page rule would win the tie on source order and motion would
+   * survive the preference. */
 }

@@ -1,0 +1,864 @@
+/* ==========================================================================
+   Profile page stylesheet — 1on1
+   ========================================================================== */
+
+.pf-main {
+  width: 100%;
+  max-width: 920px;
+  margin: 0 auto;
+  padding: 32px 0 80px;
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+  /* Profiles hold user-typed strings with no spaces to break at: @handles,
+     IANA time zones, credential IDs, pasted URLs. Inherited by every text
+     node on the page, so a long one wraps inside its card instead of
+     widening it past a 360px screen. break-word (not anywhere) leaves
+     buttons' min-content alone, so labels never split mid-word. */
+  overflow-wrap: break-word;
+}
+
+/* ---- Profile Hero Card ---- */
+.pf-hero {
+  position: relative;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  overflow: hidden;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+}
+
+.pf-cover {
+  height: 160px;
+  background: linear-gradient(135deg, var(--spruce-deep) 0%, var(--spruce) 50%, var(--spruce-lift) 100%);
+  position: relative;
+}
+
+.pf-hero__content {
+  padding: 0 32px 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.pf-hero__top {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 20px;
+  margin-top: -54px;
+}
+
+.pf-avatar-wrapper {
+  position: relative;
+  flex-shrink: 0;
+}
+
+.pf-avatar {
+  width: 108px;
+  height: 108px;
+  border-radius: 999px;
+  border: 4px solid var(--surface);
+  background: var(--spruce-tint);
+  color: var(--spruce-deep);
+  font-family: var(--display);
+  font-size: 2.2rem;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+}
+
+.pf-avatar-img {
+  width: 108px;
+  height: 108px;
+  border-radius: 999px;
+  border: 4px solid var(--surface);
+  object-fit: cover;
+}
+
+.pf-hero__actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.pf-hero__identity {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.pf-name-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.pf-name {
+  font-size: clamp(1.5rem, 2.5vw, 1.85rem);
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.pf-badge-verified {
+  color: var(--spruce);
+  display: inline-flex;
+  align-items: center;
+}
+
+.pf-handle {
+  font-family: var(--mono);
+  font-size: var(--step-small);
+  color: var(--ink-3);
+}
+
+.pf-headline {
+  font-size: var(--step-title);
+  font-weight: 500;
+  color: var(--ink-2);
+  line-height: 1.45;
+  max-width: 680px;
+}
+
+.pf-meta-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+  font-size: var(--step-small);
+  color: var(--ink-3);
+  margin-top: 4px;
+}
+
+.pf-meta-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* ---- Stats Row ---- */
+.pf-stats {
+  display: flex;
+  align-items: center;
+  gap: 28px;
+  padding: 16px 0 0;
+  border-top: 1px solid var(--line-soft);
+  flex-wrap: wrap;
+}
+
+.pf-stat {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  font-size: var(--step-small);
+  color: var(--ink-2);
+}
+
+.pf-stat__num {
+  font-family: var(--mono);
+  font-size: 1.0625rem;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.pf-stat__rating {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--clay);
+  font-weight: 700;
+}
+
+/* ---- Profile Card / Container ---- */
+.pf-card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  padding: 28px 32px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.03);
+}
+
+.pf-card__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  /* On a phone the action ("Add certification") drops under the title
+     instead of being squeezed into a two-line button beside it. */
+  flex-wrap: wrap;
+}
+
+.pf-card__title {
+  font-size: var(--step-h3);
+  font-weight: 700;
+  color: var(--ink);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.pf-bio {
+  font-size: var(--step-body);
+  line-height: 1.65;
+  color: var(--ink-2);
+  /* W3: prose stays under ~70 characters a line, even in a 920px card. */
+  max-width: var(--measure);
+}
+
+.pf-bio p + p {
+  margin-top: 12px;
+}
+
+/* ---- Offerings Section ---- */
+.pf-offerings-grid {
+  display: grid;
+  /* min(360px, 100%): a card is never wider than the grid itself, so the
+     track can't force overflow between the breakpoints. */
+  grid-template-columns: repeat(auto-fill, minmax(min(360px, 100%), 1fr));
+  gap: 16px;
+}
+
+.pf-offering {
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 16px;
+  transition: border-color 140ms ease, box-shadow 140ms ease;
+}
+
+.pf-offering:hover {
+  border-color: var(--spruce-glow);
+  box-shadow: 0 4px 14px rgba(20, 86, 74, 0.08);
+}
+
+.pf-offering__top {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.pf-offering__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  /* A long title pushes the price pill to its own line, not off the card. */
+  flex-wrap: wrap;
+}
+
+.pf-offering__title {
+  font-size: 1.0625rem;
+  font-weight: 700;
+  color: var(--ink);
+  line-height: 1.35;
+  /* A flex item in the header row: break-word (inherited) can't shrink its
+     min-content, so an unbroken title would still overflow. anywhere can.
+     Safe here: a title holds no button label to split. */
+  overflow-wrap: anywhere;
+}
+
+.pf-offering__desc {
+  font-size: var(--step-small);
+  color: var(--ink-2);
+  line-height: 1.5;
+  /* W3 line length, same as the bio. */
+  max-width: var(--measure);
+}
+
+.pf-offering__reqs {
+  font-size: var(--step-label);
+  background: rgba(0, 0, 0, 0.03);
+  border-left: 2px solid var(--spruce);
+  padding: 6px 10px;
+  border-radius: 0 var(--r-sm) var(--r-sm) 0;
+  color: var(--ink-3);
+}
+
+.pf-offering__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line-soft);
+  /* Duration and "Request Session" stack on a narrow card instead of colliding. */
+  flex-wrap: wrap;
+}
+
+.pf-offering__duration {
+  font-family: var(--mono);
+  font-size: var(--step-small);
+  color: var(--ink-3);
+}
+
+/* ---- Skills Chips ---- */
+.pf-skills-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.pf-skill-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+  font-size: var(--step-small);
+  color: var(--ink);
+}
+
+.pf-skill-chip--primary {
+  border-color: color-mix(in oklab, var(--spruce) 40%, var(--line));
+  background: var(--spruce-tint);
+  color: var(--spruce-deep);
+  font-weight: 600;
+}
+
+.pf-skill-chip__exp {
+  font-family: var(--mono);
+  font-size: var(--step-label);
+  color: var(--ink-3);
+}
+
+/* ---- Timeline (Experience & Education) ---- */
+.pf-timeline {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.pf-item {
+  display: flex;
+  gap: 16px;
+}
+
+.pf-item__icon {
+  width: 36px;
+  height: 36px;
+  border-radius: var(--r-md);
+  background: var(--spruce-tint);
+  color: var(--spruce);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.pf-item__content {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  flex: 1;
+}
+
+.pf-item__title {
+  font-size: var(--step-body);
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.pf-item__subtitle {
+  font-size: var(--step-small);
+  color: var(--ink-2);
+  font-weight: 500;
+}
+
+.pf-item__date {
+  font-family: var(--mono);
+  font-size: var(--step-label);
+  color: var(--ink-3);
+}
+
+.pf-item__desc {
+  font-size: var(--step-small);
+  color: var(--ink-2);
+  line-height: 1.5;
+  margin-top: 4px;
+  /* W3 line length for experience/education descriptions. */
+  max-width: var(--measure);
+}
+
+/* ---- Projects & Links ---- */
+.pf-projects-grid {
+  display: grid;
+  /* Same min() guard as the offerings grid: never wider than its container. */
+  grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr));
+  gap: 16px;
+}
+
+.pf-project-card {
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.pf-project-card__title {
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--ink);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  /* Same reason as .pf-offering__title: the title text is an anonymous flex
+     item, so only anywhere lets an unbroken project name wrap. */
+  overflow-wrap: anywhere;
+}
+
+.pf-project-card__desc {
+  font-size: var(--step-small);
+  color: var(--ink-2);
+  line-height: 1.45;
+}
+
+.pf-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: auto;
+}
+
+.pf-tag {
+  font-family: var(--mono);
+  font-size: var(--step-label);
+  padding: 2px 6px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  color: var(--ink-2);
+}
+
+.pf-links-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.pf-link-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+  color: var(--ink);
+  font-size: var(--step-small);
+  font-weight: 500;
+  /* Named properties, not `all`: only these change on hover, and `all`
+     would also animate any layout property a later rule touches. */
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+.pf-link-btn:hover {
+  background: var(--surface);
+  border-color: var(--spruce);
+  color: var(--spruce);
+}
+
+/* ---- Skeleton & Empty states ---- */
+.pf-skeleton {
+  width: 100%;
+  max-width: 920px;
+  margin: 0 auto;
+  padding: 32px 0 80px;
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+
+.pf-skeleton__hero {
+  height: 280px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  animation: pfPulse 1.4s infinite ease-in-out;
+}
+
+.pf-skeleton__card {
+  height: 160px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  animation: pfPulse 1.4s infinite ease-in-out;
+}
+
+.pf-empty-block {
+  text-align: center;
+  padding: 32px 16px;
+  color: var(--ink-3);
+  font-size: var(--step-small);
+}
+
+/* ---- Booking Modal ---- */
+.pf-modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(18, 23, 22, 0.6);
+  backdrop-filter: blur(4px);
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  animation: pfFadeIn 140ms ease;
+}
+
+.pf-modal {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  width: 100%;
+  max-width: 520px;
+  max-height: 90vh;
+  overflow-y: auto;
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.18);
+  display: flex;
+  flex-direction: column;
+}
+
+.pf-modal__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 20px 24px;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.pf-modal__title {
+  font-size: var(--step-h3);
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.pf-modal__close {
+  background: transparent;
+  border: 0;
+  color: var(--ink-3);
+  cursor: pointer;
+  padding: 4px;
+  border-radius: var(--r-sm);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.pf-modal__close:hover {
+  color: var(--ink);
+  background: var(--surface-2);
+}
+
+.pf-modal__body {
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.pf-modal__offering-summary {
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.pf-modal__slots {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.pf-modal__foot {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 18px 24px;
+  border-top: 1px solid var(--line-soft);
+  background: var(--surface-2);
+}
+
+.pf-modal__success {
+  text-align: center;
+  padding: 32px 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+
+.pf-modal__success-icon {
+  width: 56px;
+  height: 56px;
+  border-radius: 999px;
+  background: var(--spruce-tint);
+  color: var(--spruce);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+@keyframes pfFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes pfPulse {
+  0%, 100% { opacity: 0.6; }
+  50% { opacity: 1; }
+}
+
+/* Shared phone breakpoint (was 720). The phone type tokens switch at 768, so
+   from 721 to 767 the layout used to stay desktop while the text grew. */
+@media (max-width: 767.98px) {
+  .pf-main {
+    padding: 16px 0 60px;
+    gap: 20px;
+  }
+
+  .pf-hero__content {
+    padding: 0 18px 20px;
+  }
+
+  .pf-hero__top {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 14px;
+  }
+
+  .pf-card {
+    padding: 20px 18px;
+  }
+
+  .pf-offerings-grid,
+  .pf-projects-grid {
+    /* minmax(0, …), not a bare 1fr: 1fr means minmax(auto, 1fr), whose floor
+       is the content's min-content width, so one unbroken URL could still
+       push a card past a 360px screen. */
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* Touch targets (W3, 44px): the external-link buttons were ~36px tall. */
+  .pf-link-btn {
+    min-height: var(--tap);
+  }
+
+  /* The project's icon-only link was a 15px glyph. The hit area grows to 44px,
+     and negative margins keep the title row from growing with it. */
+  .pf-project-card__title a {
+    /* Centre the glyph in the larger box. */
+    display: inline-grid;
+    place-items: center;
+    /* The touch floor in both directions. */
+    min-width: var(--tap);
+    min-height: var(--tap);
+    /* Hand the extra height back to the line so the title doesn't jump. 10px,
+       not 12: the card's gap is 10px, so 12 let the hit area overlap the
+       description's first line. */
+    margin-block: -10px;
+  }
+
+  /* "Verify credential": standalone on its own line, so it gets a full row
+     height to tap (inline links inside sentences are exempt). */
+  .pf-cert__link {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--tap);
+  }
+
+  /* The whole label row of "I offer sessions" is the target, not the 18px box. */
+  .pf-form__check {
+    min-height: var(--tap);
+  }
+}
+
+/* Small phones: three stats at 28px apart overflow ~292px of card width, so
+   the last one wrapped alone under a 28px row gap. Tighter gaps keep them on
+   one line at 375 and leave a tidy wrap at 360. */
+@media (max-width: 479.98px) {
+  .pf-stats {
+    gap: var(--space-2) var(--space-4);
+  }
+}
+
+/* ---- Edit form + add-certification form (features/profile) ----------- */
+
+/* Two columns on desktop so short fields (location, time zone) pair up
+   instead of each taking a full-width row. */
+.pf-form {
+  display: grid;
+  /* Equal halves; minmax(0, …) lets long inputs shrink instead of overflowing. */
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  /* Same rhythm as the ui-field internal gap, scaled up between fields. */
+  gap: 18px 20px;
+}
+
+/* Bio, photo URL, skills, the checkbox and the buttons need the full width. */
+.pf-form__wide {
+  grid-column: 1 / -1;
+}
+
+/* ui-field__input is sized for one line; a bio needs height and its own padding. */
+.pf-form__textarea {
+  /* Grows with content up to the user's drag; resize vertical only so the grid holds. */
+  min-height: 120px;
+  padding: 12px 14px;
+  resize: vertical;
+  /* Inherit the body font; textareas default to monospace in some browsers. */
+  font: inherit;
+  line-height: 1.55;
+}
+
+/* Checkbox and its sentence on one line, with a hit area the whole label wide. */
+.pf-form__check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: var(--step-small);
+  color: var(--ink-2);
+  cursor: pointer;
+}
+
+/* Native checkbox, tinted to the brand instead of browser blue. */
+.pf-form__check input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--spruce);
+}
+
+/* Actions sit right, Cancel before Save — the reading order ends on the primary. */
+.pf-form__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+/* Same treatment as the auth forms' .au-error, so failures look alike app-wide. */
+.pf-form__error {
+  grid-column: 1 / -1;
+  padding: 11px 14px;
+  border: 1px solid color-mix(in oklab, var(--brick) 32%, var(--line));
+  border-left: 3px solid var(--brick);
+  border-radius: var(--r-sm);
+  background: var(--brick-tint);
+  font-size: var(--step-small);
+  font-weight: 500;
+  color: var(--brick);
+}
+
+/* ---- Certifications ------------------------------------------------------ */
+
+/* A plain list: no bullets, rows separated by hairlines rather than cards,
+   so many certificates stay scannable. */
+.pf-certs {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Text on the left, the owner's Remove button pinned right. */
+.pf-cert {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 0;
+  border-top: 1px solid var(--line-soft);
+}
+
+/* The first row needs no divider above it — the card header already separates. */
+.pf-cert:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+
+/* Stacks title / issuer / dates / link with tight spacing. */
+.pf-cert__body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  /* Lets long titles wrap instead of pushing the button off the row. */
+  min-width: 0;
+}
+
+/* Reads as a link (brand colour) but small, since it's secondary to the title. */
+.pf-cert__link {
+  font-size: var(--step-small);
+  font-weight: 600;
+  color: var(--spruce);
+}
+
+/* ---- Reviews ------------------------------------------------------------- */
+
+/* Same list treatment as certifications for a consistent profile rhythm. */
+.pf-reviews {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* One review per row, hairline-separated. */
+.pf-review {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px 0;
+  border-top: 1px solid var(--line-soft);
+}
+
+/* No divider above the first review. */
+.pf-review:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+
+/* Stars in a row, in the clay accent the hero rating uses. */
+.pf-review__rating {
+  display: flex;
+  gap: 2px;
+  color: var(--clay);
+}
+
+/* The review text, at body size for comfortable reading. */
+.pf-review__body {
+  font-size: var(--step-body);
+  line-height: 1.6;
+  color: var(--ink-2);
+  /* Keeps the reviewer's own line breaks. */
+  white-space: pre-line;
+  /* W3 line length for the review prose. */
+  max-width: var(--measure);
+}
+
+/* Phones: one column so fields aren't squeezed to half of 320px. Shared
+   breakpoint (was 720), same as the page layout above. */
+@media (max-width: 767.98px) {
+  .pf-form {
+    grid-template-columns: 1fr;
+  }
+}

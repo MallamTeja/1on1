@@ -1,0 +1,116 @@
+/* ==========================================================================
+   The Google sign-in landing route. Namespaced .oa-.
+   ========================================================================== */
+
+/* Full-viewport centring, because the card is the only thing on the page. */
+.oa {
+  /* Grid + place-items is the shortest way to centre on both axes. */
+  display: grid;
+  /* Centres the card horizontally and vertically. */
+  place-items: center;
+  /* Fills the viewport so the centring has height to work with. */
+  min-height: 100vh;
+  /* Keeps the card off the screen edge on phones. */
+  padding: 32px;
+  /* Same page ground as the rest of the app, so the redirect feels continuous. */
+  background: var(--ground);
+}
+
+/* The card holds brand, progress and copy in one readable column. */
+.oa-card {
+  /* Column flex so the gap below spaces every child evenly. */
+  display: flex;
+  /* Stacks brand, bar and text top to bottom. */
+  flex-direction: column;
+  /* Left-aligned text reads better than centred for a sentence of body copy. */
+  align-items: flex-start;
+  /* One rhythm between all children instead of per-element margins. */
+  gap: 18px;
+  /* Shrinks with the viewport on phones. */
+  width: 100%;
+  /* Caps line length so the body copy stays readable on desktop. */
+  max-width: 460px;
+  /* Slightly deeper bottom padding balances the visual weight of the text. */
+  padding: 34px 34px 36px;
+  /* Hairline border: elevation by line, not shadow, like the other cards. */
+  border: 1px solid var(--line);
+  /* Shared large radius token keeps cards consistent across pages. */
+  border-radius: var(--r-lg);
+  /* White surface lifts the card off the tinted ground. */
+  background: var(--surface);
+}
+
+/* The one-line heading naming the step. */
+.oa-title {
+  /* Extra breathing room under the wordmark. */
+  margin-top: 8px;
+  /* Smaller than a page title: this is an interstitial, not a destination. */
+  font-size: 1.6rem;
+}
+
+/* The reassurance line under the heading. */
+.oa-body {
+  /* Body step token so it matches body copy everywhere else. */
+  font-size: var(--step-body);
+  /* Generous leading for a comfortable short paragraph. */
+  line-height: 1.62;
+  /* Secondary ink: supporting text, not the headline. */
+  color: var(--ink-2);
+}
+
+/* A slot filling up — the same clock language as the rest of the product. */
+.oa-spinner {
+  /* Spans the card so the sweep has room to travel. */
+  width: 100%;
+  /* Thin track: a progress hint, not a loud loader. */
+  height: 4px;
+  /* Separates the bar from the wordmark above. */
+  margin-top: 10px;
+  /* Pill ends on the track. */
+  border-radius: 999px;
+  /* Sunk ground reads as an empty track. */
+  background: var(--ground-sunk);
+  /* Clips the sweeping fill to the track. */
+  overflow: hidden;
+}
+
+/* The moving fill inside the track. */
+.oa-spinner::after {
+  /* Pseudo-elements render nothing without content. */
+  content: "";
+  /* Block so width and height apply. */
+  display: block;
+  /* A partial fill that visibly travels, rather than a full bar. */
+  width: 38%;
+  /* Fills the track's height. */
+  height: 100%;
+  /* Pill ends to match the track. */
+  border-radius: 999px;
+  /* Brand accent so the motion reads as "ours". */
+  background: var(--spruce);
+  /* Ease-in-out sweep, looped until the page navigates away. */
+  animation: oa-sweep 1.15s cubic-bezier(0.5, 0, 0.5, 1) infinite;
+}
+
+/* Users who ask for less motion get a still bar; the status text still announces the wait. */
+@media (prefers-reduced-motion: reduce) {
+  /* Stops the infinite sweep. */
+  .oa-spinner::after {
+    /* No animation at all, per the user's OS setting. */
+    animation: none;
+  }
+}
+
+/* Moves the fill from fully left of the track to fully right of it. */
+@keyframes oa-sweep {
+  /* Starts hidden off the left edge. */
+  0% {
+    /* -100% of its own width puts it just outside the track. */
+    transform: translateX(-100%);
+  }
+  /* Ends hidden off the right edge. */
+  100% {
+    /* 265% of 38% clears the 100% track. */
+    transform: translateX(265%);
+  }
+}

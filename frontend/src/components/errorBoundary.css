@@ -1,0 +1,60 @@
+/* Standalone by design: the boundary must be able to paint when whatever it
+   caught may have been mid-render, so it borrows nothing but the shared
+   tokens and .ui-btn from index.css. */
+
+.eb {
+  display: grid;
+  place-items: center;
+  min-height: 100vh;
+  /* dvh after vh: on phones 100vh includes the hidden URL bar, so the
+     centred card sat below the visible middle; older browsers keep the line above. */
+  min-height: 100dvh;
+  padding: 24px;
+  background: var(--ground);
+}
+
+.eb__panel {
+  width: 100%;
+  max-width: 30rem;
+  padding: 28px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+}
+
+.eb__title {
+  margin: 0 0 10px;
+  font-family: var(--display);
+  font-size: var(--step-h3);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--ink);
+}
+
+.eb__body {
+  margin: 0 0 16px;
+  font-size: var(--step-body);
+  line-height: 1.55;
+  color: var(--ink-2);
+}
+
+/* The thrown message. Monospace because it is machine wording, not ours, and
+   it wraps rather than overflows — some of these are very long. */
+.eb__detail {
+  margin: 0 0 20px;
+  padding: 10px 12px;
+  border-left: 2px solid var(--brick);
+  border-radius: 0 var(--r-sm) var(--r-sm) 0;
+  background: var(--brick-tint);
+  font-family: var(--mono);
+  font-size: var(--step-small);
+  line-height: 1.5;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.eb__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}

@@ -72,6 +72,17 @@ export const IconBell = (p: IconProps) => (
   </Svg>
 );
 
+// Log out: a door frame with an arrow leaving it — the conventional sign-out glyph,
+// drawn on the same 24px grid and stroke so it sits flush beside the bell.
+export const IconLogout = (p: IconProps) => (
+  <Svg {...p}>
+    {/* The door frame, open on the right where the arrow exits. */}
+    <path d="M14 5H6.5A1.5 1.5 0 0 0 5 6.5v11A1.5 1.5 0 0 0 6.5 19H14" />
+    {/* The arrow shaft and head, pointing out of the frame. */}
+    <path d="M10 12h10M16.5 8.5 20 12l-3.5 3.5" />
+  </Svg>
+);
+
 export const IconUser = (p: IconProps) => (
   <Svg {...p}>
     <circle cx="12" cy="8.5" r="3.8" />

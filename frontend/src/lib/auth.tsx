@@ -31,6 +31,12 @@ type AuthState = {
    * pass null to clear both (e.g. a failed/absent session).
    */
   setSession: (session: AuthResponse | null) => void;
+  /**
+   * Merge fields into the in-memory user, no network call. Profile calls this
+   * after PATCH /api/users/me so the shell's name updates without a reload or
+   * a refresh (which would rotate the single-use cookie for no reason).
+   */
+  updateUser: (changes: Partial<UserResponse>) => void;
 };
 
 const AuthContext = createContext<AuthState | null>(null);
@@ -42,6 +48,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   function setSession(session: AuthResponse | null) {
     setAccessToken(session?.accessToken ?? null);
     setUser(session?.user ?? null);
+  }
+
+  function updateUser(changes: Partial<UserResponse>) {
+    // Functional update so two quick edits both land instead of the second
+    // overwriting the first from a stale closure. A signed-out tab (null) stays
+    // null: there is no user to patch, and inventing one would fake a login.
+    setUser((current) => (current ? { ...current, ...changes } : current));
   }
   // refreshSession() rotates the single-use refresh cookie (see the comment
   // on it in ./api.ts), so it is not safe to fire twice concurrently — the
@@ -71,7 +84,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   return (
-    <AuthContext.Provider value={{ user, loading, setSession }}>
+    <AuthContext.Provider value={{ user, loading, setSession, updateUser }}>
       {children}
     </AuthContext.Provider>
   );

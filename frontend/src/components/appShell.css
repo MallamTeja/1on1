@@ -1,0 +1,635 @@
+/* ==========================================================================
+   The shared signed-in shell. Namespaced .app-. Same three-column skeleton as
+   the dashboard (rail, content, optional aside) so every signed-in page reads
+   as one product — see pages/dashboard.css for the sibling implementation.
+   ========================================================================== */
+
+.app {
+  /* Fallback for browsers without dynamic viewport units. */
+  min-height: 100vh;
+  /* dvh tracks the visible area as a phone's URL bar slides, so the shell
+     doesn't jump or leave a gap under the fixed bottom nav. */
+  min-height: 100dvh;
+  background: var(--ground);
+}
+
+/* ---- Top bar ------------------------------------------------------------ */
+
+.app-top {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  gap: var(--space-6);
+  min-height: 66px;
+  /* Shared gutter token: shrinks with the viewport, so no per-breakpoint override. */
+  padding: 0 var(--gutter);
+  background: color-mix(in oklab, var(--ground) 90%, transparent);
+  backdrop-filter: blur(10px);
+}
+
+.app-search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1;
+  min-width: 0;
+  max-width: 520px;
+  min-height: 42px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  color: var(--ink-3);
+  transition: border-color 140ms ease, box-shadow 140ms ease;
+}
+
+.app-search:focus-within {
+  border-color: var(--spruce);
+  box-shadow: 0 0 0 3px var(--spruce-tint);
+}
+
+.app-search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  font-size: var(--step-body);
+  color: var(--ink);
+}
+
+.app-search input::placeholder {
+  color: var(--ink-3);
+}
+
+.app-search input:focus {
+  outline: none;
+}
+
+.app-search__kbd {
+  padding: 1px 6px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+  font-family: var(--mono);
+  font-size: var(--step-label);
+  color: var(--ink-3);
+}
+
+.app-top__right {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 14px;
+  margin-left: auto;
+}
+
+.app-icon-btn {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border: 1px solid transparent;
+  border-radius: var(--r-md);
+  background: transparent;
+  color: var(--ink-2);
+  cursor: pointer;
+  transition: background 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+.app-icon-btn:hover {
+  background: var(--surface);
+  border-color: var(--line);
+  color: var(--ink);
+}
+
+.app-icon-btn__dot {
+  position: absolute;
+  top: 8px;
+  right: 9px;
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--clay);
+}
+
+.app-avatar {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 38px;
+  height: 38px;
+  border-radius: var(--r-md);
+  background: var(--spruce-tint);
+  color: var(--spruce);
+  font-family: var(--mono);
+  font-size: var(--step-small);
+  font-weight: 600;
+}
+
+.app-avatar--me {
+  background: var(--spruce);
+  color: #fff;
+}
+
+/* ---- Body grid ---------------------------------------------------------- */
+
+.app-body {
+  display: grid;
+  grid-template-columns: 234px minmax(0, 1fr) 344px;
+  gap: var(--space-8);
+  /* Wider than --container (1240px) on purpose: three columns (rail, feed,
+     aside) need the room; the marketing pages' measure doesn't apply here. */
+  max-width: 1420px;
+  margin: 0 auto;
+  /* 8pt-grid tokens; the gutter shrinks with the viewport. */
+  padding: var(--space-6) var(--gutter) var(--space-16);
+  align-items: start;
+}
+
+/* No aside passed: the content column takes the rest of the width. */
+.app-body--wide {
+  grid-template-columns: 234px minmax(0, 1fr);
+}
+
+/* ---- Rail -------------------------------------------------------------- */
+
+.app-rail {
+  position: sticky;
+  top: 94px;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+/* The assistant entry point, in the top bar's right-hand cluster. */
+.app-ai-btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 38px;
+  padding: 0 14px;
+  border: 1px solid var(--spruce-deep);
+  border-radius: var(--r-md);
+  background: var(--spruce-deep);
+  color: #fff;
+  font-size: var(--step-small);
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 150ms ease, transform 150ms ease;
+}
+
+.app-ai-btn svg {
+  color: var(--spruce-glow);
+}
+
+.app-ai-btn:hover {
+  background: #0a332c;
+  transform: translateY(-1px);
+}
+
+.app-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.app-nav__item {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-height: 40px;
+  padding: 0 12px;
+  border-radius: var(--r-md);
+  font-size: var(--step-body);
+  font-weight: 500;
+  color: var(--ink-2);
+  transition: background 130ms ease, color 130ms ease;
+}
+
+.app-nav__item:hover {
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.app-nav__item--on {
+  background: var(--surface);
+  color: var(--ink);
+  font-weight: 600;
+  box-shadow: inset 2px 0 0 var(--spruce);
+}
+
+/* Entries with nowhere to go yet. The element has no href, so a click or Enter
+   already does nothing; pointer-events:none used to sit here and also killed
+   the hover tooltip, so it's gone. */
+.app-nav__item[aria-disabled="true"] {
+  /* Muted: reads as not-yet-usable next to the live entries. */
+  color: var(--ink-3);
+  /* Arrow, not the hand: nothing happens on click. */
+  cursor: default;
+}
+
+/* No hover highlight either: a highlight promises a destination. Out-ranks
+   .app-nav__item:hover on specificity (attribute + pseudo-class). */
+.app-nav__item[aria-disabled="true"]:hover {
+  /* Same as at rest. */
+  background: transparent;
+  /* Stays muted instead of switching to full ink. */
+  color: var(--ink-3);
+}
+
+/* Sticky top bar (66px + the 1px rule under it): Tab and in-page jumps stop
+   the focused control below it, not hidden behind it (WCAG 2.2, 2.4.11).
+   :has scopes it to pages that render the shell. */
+html:has(.app) {
+  scroll-padding-top: 67px;
+}
+
+.app-nav__badge {
+  margin-left: auto;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--spruce-tint);
+  font-size: var(--step-label);
+  font-weight: 600;
+  color: var(--spruce);
+}
+
+/* "Soon" on a nav entry that has no backend yet. Pushed right like a badge,
+   but neutral (no spruce tint) because it reports a state, not a count. */
+.app-nav__soon {
+  /* Same trailing position the count badge uses. */
+  margin-left: auto;
+  /* The brand's mono voice for clock-like meta labels. */
+  font-family: var(--mono);
+  /* 12px floor: meta text never renders smaller. */
+  font-size: var(--step-label);
+  /* --ink-2, not --ink-3: --ink-3 on the ground colour is 3.28:1, and this
+     word is the only visible sign of the entry's state (--ink-2 is 6.5:1). */
+  color: var(--ink-2);
+}
+
+.app-rail__foot {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+}
+
+.app-rail__name {
+  font-size: var(--step-body);
+  font-weight: 600;
+}
+
+.app-rail__meta {
+  font-size: var(--step-small);
+  line-height: 1.5;
+  color: var(--ink-3);
+}
+
+/* ---- Aside column -------------------------------------------------------
+   The grid mechanics of the third column live here, on the shell; whatever a
+   page passes as `aside` only has to handle its own internal layout (see
+   pages/dashboard.css for the current consumer). */
+
+.app-aside {
+  min-width: 0;
+}
+
+/* ---- Responsive -----------------------------------------------------------
+   Four states, at the shared literal breakpoints (fan-out rules W2; media
+   queries can't read custom properties):
+     >= 1280  rail + content + aside (three columns, the design's home)
+     1024-1279  rail + content; the aside moves under the content
+     768-1023   icon rail: 64px of glyphs, labels kept for screen readers
+     < 768      bottom nav for the six destinations; top bar keeps search
+   Four states, not two, because 768-1279 is where tablets and small laptops
+   live, and neither a phone stack nor the full grid fits there. */
+
+/* The nav item is the badge's positioning context in the collapsed states,
+   where the count becomes a corner marker on the icon. */
+.app-nav__item {
+  position: relative;
+}
+
+@media (max-width: 1279.98px) {
+  .app-body {
+    /* 218px still fits every label ("Notifications" is the longest). */
+    grid-template-columns: 218px minmax(0, 1fr);
+    gap: var(--space-6);
+  }
+
+  /* The aside drops under the content (column 2 only, so it never slides
+     under the sticky rail) and pairs its cards up instead of staying 344px. */
+  .app-aside {
+    grid-column: 2 / -1;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-6);
+  }
+
+  /* The aside prop always arrives wrapped in one element (e.g. dashboard's
+     <aside class="db-side">), so without this the grid above has exactly one
+     item to place and the second column just sits empty. Unwrapping it lets
+     the page's own cards become the grid's items instead. */
+  .app-aside > * {
+    display: contents;
+  }
+}
+
+@media (max-width: 1023.98px) {
+  /* Icon rail: 64px = a 44px tap target plus breathing room, so the content
+     column keeps ~85% of a tablet's width instead of losing 218px to labels. */
+  .app-body,
+  .app-body--wide {
+    grid-template-columns: 64px minmax(0, 1fr);
+    gap: var(--space-4);
+  }
+
+  /* Cards go single file: two-up at this width cramps the slot blocks. */
+  .app-aside {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* Glyph only, centred in a square tap target. */
+  .app-nav__item {
+    justify-content: center;
+    min-height: var(--tap);
+    padding: 0;
+  }
+
+  /* A placeholder entry is only shown where its "Soon" tag fits (the labelled
+     rail from 1024 up). In the icon rail it was a grey glyph with no visible
+     reason, and touch screens can't hover for a tooltip. Hidden at the <li>
+     so no empty slot is left; this also covers the bottom nav below 768.
+     Two classes on purpose: the <768 block's later `.app-nav__slot
+     { display:flex }` has one class and would otherwise win on source order
+     (peer 2 caught exactly that regression at 390px). */
+  .app-nav__slot.app-nav__slot--soon {
+    display: none;
+  }
+
+  /* Visually hidden, not display:none — it stays the link's accessible name
+     (same technique as .ui-visually-hidden in index.css). */
+  .app-nav__label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  /* The count rides on the icon's corner instead of trailing a label. */
+  .app-nav__badge {
+    position: absolute;
+    top: 2px;
+    right: 2px;
+    margin: 0;
+    padding: 0 5px;
+  }
+
+  /* Name + "Publish availability" need label width; the same link stays
+     reachable from the profile page's offerings card and the nav. */
+  .app-rail__foot {
+    display: none;
+  }
+}
+
+@media (max-width: 767.98px) {
+  /* Height of the fixed bottom nav, without the safe-area inset: 56px slot
+     + 4px top and 4px bottom padding + 1px top border. One named value so
+     the body reserve below and peer 2's sticky meeting controls
+     (meetingRoom.css reads it) can't drift apart if the bar changes. On
+     :root so the scroll padding below (set on html) can read it too. */
+  :root {
+    --app-bottom-nav-h: 65px;
+  }
+
+  /* The fixed bottom nav would cover a control that Tab scrolls to the bottom
+     edge, so the scroll stop keeps clear of it (WCAG 2.2, 2.4.11). */
+  html:has(.app) {
+    scroll-padding-bottom: calc(var(--app-bottom-nav-h) + env(safe-area-inset-bottom, 0px));
+  }
+
+  /* Tighter bar: the gutter token already shrinks with the viewport. */
+  .app-top {
+    gap: var(--space-2);
+  }
+
+  /* A keyboard hint is meaningless on a touch screen. */
+  .app-search__kbd {
+    display: none;
+  }
+
+  /* 42px on desktop; the field is a tap target here, so it meets the floor. */
+  .app-search {
+    min-height: var(--tap);
+  }
+
+  /* Notifications and Profile live in the bottom nav at this width. */
+  .app-top__dup {
+    display: none;
+  }
+
+  /* Thumb-sized: these are 38px on a desktop pointer. */
+  .app-icon-btn,
+  .app-avatar {
+    width: var(--tap);
+    height: var(--tap);
+  }
+
+  /* The assistant button is a tap target here too: 38px grows to 44px. */
+  .app-ai-btn {
+    height: var(--tap);
+  }
+
+  /* "Ask the assistant" doesn't fit beside the search field; the icon alone
+     (the button's aria-label carries the name) still gets you there. */
+  .app-ai-btn span {
+    display: none;
+  }
+
+  /* One column. Bottom padding reserves the fixed nav's height (plus the
+     iPhone home-indicator inset) so the last card is never hidden under it. */
+  .app-body,
+  .app-body--wide {
+    grid-template-columns: minmax(0, 1fr);
+    /* Reserve = the nav's own height + one 24px step of air above it. */
+    padding: var(--space-4) var(--gutter) calc(var(--app-bottom-nav-h) + var(--space-6) + env(safe-area-inset-bottom, 0px));
+  }
+
+  /* Back in normal flow under the content. */
+  .app-aside {
+    grid-column: auto;
+  }
+
+  /* The rail becomes a fixed bottom bar: primary destinations one thumb tap
+     away, which a wrapped row of pills at the top of the page never was. */
+  .app-rail {
+    /* Pinned to the viewport, not the page, so it's always one thumb away. */
+    position: fixed;
+    /* Bottom edge, full width (top:auto is included here). */
+    inset: auto 0 0 0;
+    /* Same layer as the sticky top bar, above page content. */
+    z-index: 30;
+    padding: var(--space-1) var(--space-2) calc(var(--space-1) + env(safe-area-inset-bottom, 0px));
+    border-top: 1px solid var(--line);
+    background: var(--surface);
+  }
+
+  /* Six equal slots across the bar. */
+  .app-nav {
+    flex-direction: row;
+    gap: 0;
+  }
+
+  /* The <li> is the flex item, so the equal share is set here. Before this,
+     flex sat on the <a> inside, each <li> grew to its nowrap label, and at
+     360px the six labels ran together ("HomeFeedDiscover…"). */
+  .app-nav__slot {
+    /* Equal basis: every destination gets the same thumb-width slot. */
+    flex: 1 1 0;
+    /* Lets a slot shrink below its label's width instead of overflowing. */
+    min-width: 0;
+    /* So the link inside can stretch to the slot's full height and width. */
+    display: flex;
+  }
+
+  /* Icon over a short label: at ~60px per slot the words fit and spare a
+     guess about what each glyph means. */
+  .app-nav__item {
+    /* Fill the slot: the whole slot is the tap target, not just the glyph. */
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+    min-height: 56px;
+    font-size: var(--step-label);
+    background: transparent;
+  }
+
+  /* Labels come back at this width (undo the icon-rail hiding). */
+  .app-nav__label {
+    position: static;
+    width: auto;
+    height: auto;
+    clip-path: none;
+    /* Never wider than its slot. overflow:hidden and nowrap carry over from
+       the icon-rail rule, so this turns any overflow into an ellipsis rather
+       than text bleeding into the neighbouring slot. */
+    max-width: 100%;
+    /* The visible fallback if a label is ever longer than its slot. */
+    text-overflow: ellipsis;
+  }
+
+  /* The active slot is marked by colour and a top bar, not the side inset
+     the vertical rail uses. */
+  .app-nav__item--on {
+    background: transparent;
+    color: var(--spruce);
+    box-shadow: inset 0 2px 0 var(--spruce);
+  }
+
+  /* The global focus ring sits 2px outside its element. With no side padding
+     on the bar below 480, it would run off-screen on the end slots, so here
+     it's drawn inside the slot. */
+  .app-nav__item:focus-visible {
+    outline-offset: -2px;
+  }
+
+  /* The badge sits beside the icon's top-right, not over the label. */
+  .app-nav__badge {
+    top: 4px;
+    right: calc(50% - 22px);
+  }
+}
+
+@media (max-width: 479.98px) {
+  /* The mark alone leaves the search field a usable width. */
+  .app-top .brand__word {
+    display: none;
+  }
+
+  /* Six slots at 360px are ~57px each, and "Notifications" needs ~70px.
+     Discover goes to the same /search route as the search field above, so it
+     is the slot that gives way: five slots of ~72px fit every label. */
+  /* Two classes, like the --soon rule: wins on specificity, not on where
+     this block happens to sit in the file. */
+  .app-nav__slot.app-nav__slot--dup {
+    display: none;
+  }
+
+  /* Every pixel of width goes to the five slots; each one is still a full
+     56px-tall target, so they need no side padding to stay tappable. */
+  .app-rail {
+    padding-inline: 0;
+  }
+
+  /* At 320px (400% zoom on a 1280 screen) or with user text-spacing
+     overrides, "Notifications" outgrows its slot. Wrap onto a second line,
+     hyphenated (html lang="en"), rather than losing the end to an ellipsis.
+     The 56px slot is a min-height, so it grows to fit. */
+  .app-nav__label {
+    /* Undo the single-line rule from the icon rail. */
+    white-space: normal;
+    /* "Notifi-cations" instead of a mid-word cut. */
+    hyphens: auto;
+    /* Fallback when hyphenation is unavailable: break, never overflow. */
+    overflow-wrap: break-word;
+    /* Two short lines read as one label under the icon. */
+    text-align: center;
+    /* Tight leading keeps a two-line label inside the slot. */
+    line-height: 1.15;
+  }
+}
+
+/* Short and narrow (a phone in a tight split view, or 400% zoom on a
+   1280x720 screen = 320x180 CSS px): the sticky top bar plus the fixed
+   bottom nav would pin ~131px and leave ~49px for content (WCAG 1.4.10).
+   Both return to normal flow here: the nav renders as a row above the
+   content and scrolls away with it. An extra query beyond the shared set,
+   allowed (rules W2) because this content measurably breaks here. */
+@media (max-width: 767.98px) and (max-height: 480px) {
+  /* Scrolls away with the page instead of pinning 66px. */
+  .app-top {
+    position: static;
+  }
+
+  /* In flow at the top of the body grid (it's the grid's first child). */
+  .app-rail {
+    position: static;
+    /* No fixed bar to sit above anymore, so no home-indicator inset. */
+    padding-bottom: var(--space-1);
+  }
+
+  /* Nothing fixed at the bottom, so no reserve for it. */
+  .app-body,
+  .app-body--wide {
+    padding-bottom: var(--space-6);
+  }
+
+  /* Neither bar overlays content, so scroll stops need no clearance. */
+  html:has(.app) {
+    scroll-padding-block: 0;
+  }
+}
+
+/* Motion is decoration here (a 1px lift, colour fades): drop it for people
+   who asked their OS for less. */
+@media (prefers-reduced-motion: reduce) {
+  .app-search,
+  .app-icon-btn,
+  .app-ai-btn,
+  .app-nav__item {
+    transition: none;
+  }
+
+  .app-ai-btn:hover {
+    transform: none;
+  }
+}

@@ -135,8 +135,9 @@ export function registerAccount(input: {
  * The OAuth entry point. Hitting it is a full-page navigation, not a fetch —
  * Google has to see the browser. The backend redirects to Google, handles the
  * callback at GET /api/auth/google/callback, sets the same HTTP-only refresh
- * cookie a password login sets, and returns the browser to this origin with no
- * token in the URL. AuthProvider's one refreshSession() on mount picks it up.
+ * cookie a password login sets, and returns the browser to /oauth2/callback with
+ * no token in the URL. AuthProvider's one refreshSession() on mount picks it
+ * up; pages/OAuthCallback.tsx waits on that and then leaves.
  *
  * A failed handshake lands on /login?error=<code> instead — the codes are
  * listed in Login.tsx. Google sign-in is optional and additive: the backend

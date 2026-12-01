@@ -1,0 +1,597 @@
+/* ==========================================================================
+   Signed-in home. Namespaced .db-. Renders inside AppShell's middle and
+   aside grid columns — see components/appShell.css for the surrounding
+   chrome (top bar, rail, assistant).
+   ========================================================================== */
+
+.db-avatar {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 38px;
+  height: 38px;
+  border-radius: var(--r-md);
+  background: var(--spruce-tint);
+  color: var(--spruce);
+  font-family: var(--mono);
+  font-size: var(--step-small);
+  font-weight: 600;
+}
+
+/* ---- Feed -------------------------------------------------------------- */
+
+.db-feed {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.db-feed__head {
+  display: flex;
+  /* Centre: the left side is a two-line title block, the right a one-line button.
+     Was baseline when the row held just the title and its label. */
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding-bottom: 4px;
+}
+
+/* Title above its "From the people you follow" label, as one block. */
+.db-feed__heading {
+  /* Stacked lines. */
+  display: flex;
+  /* Title first, label under it. */
+  flex-direction: column;
+  /* Tight 4pt step: the label belongs to the title. */
+  gap: var(--space-1);
+  /* Lets a long translated title wrap instead of pushing the button off the row. */
+  min-width: 0;
+}
+
+.db-feed__title {
+  font-size: 1.75rem;
+}
+
+/* "New post": the feed's one primary action, replacing the inline composer. */
+.db-feed__new {
+  /* Never squeezed by the title block beside it. */
+  flex: 0 0 auto;
+}
+
+/* ---- New post dialog (Composer in a modal) --------------------------------
+   Same structure as components/bookingModal.css, with its own db- names so a
+   post dialog isn't styled through booking classes. */
+
+/* Dimmed full-viewport backdrop that centres the dialog. */
+.db-modal {
+  /* Covers the page, the shell's top bar and its bottom nav (z-index 30). */
+  position: fixed;
+  /* All four edges. */
+  inset: 0;
+  /* Above every shell layer, same tier as BookingModal. */
+  z-index: 1000;
+  /* Centres the dialog both ways. */
+  display: flex;
+  /* Vertical centring. */
+  align-items: center;
+  /* Horizontal centring. */
+  justify-content: center;
+  /* Keeps the dialog off the screen edge on tablets; 24px, 8pt grid. */
+  padding: var(--space-6);
+  /* Ink at 60%: the page reads as "behind", same weight as BookingModal's overlay. */
+  background: color-mix(in oklab, var(--ink) 60%, transparent);
+}
+
+/* The dialog card. */
+.db-modal__dialog {
+  /* Column: head, then the scrolling body. */
+  display: flex;
+  /* Head above body. */
+  flex-direction: column;
+  /* Fills the backdrop's width up to the cap below. */
+  width: 100%;
+  /* Room for the Composer's 220px type select plus a comfortable textarea; ~70ch of body text. */
+  max-width: 600px;
+  /* vh first for browsers without dvh. */
+  max-height: 90vh;
+  /* dvh: a phone's collapsing URL bar makes 90vh taller than the visible area. */
+  max-height: 90dvh;
+  /* Long CODE posts scroll inside the dialog, not the page. */
+  overflow-y: auto;
+  /* Reaching the end doesn't start scrolling the feed behind. */
+  overscroll-behavior: contain;
+  /* Same surface, line and radius as the cards on this page. */
+  background: var(--surface);
+  /* Hairline frame, the page's card border. */
+  border: 1px solid var(--line);
+  /* Largest radius in the system: the topmost layer. */
+  border-radius: var(--r-lg);
+  /* The one elevated surface on the page: the shadow says "above everything". */
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.18);
+}
+
+/* Focus lands on the box only as a fallback; a ring around the whole card reads
+   as an error. Safe: it's tabIndex -1 and every control inside keeps :focus-visible. */
+.db-modal__dialog:focus {
+  /* The box isn't operable. */
+  outline: none;
+}
+
+/* Title left, close right. */
+.db-modal__head {
+  /* One row. */
+  display: flex;
+  /* Vertically centred with the 44px close target. */
+  align-items: center;
+  /* Pushes close to the far edge. */
+  justify-content: space-between;
+  /* 16px tall, 24px side gutters, matching the body below. */
+  padding: var(--space-4) var(--space-6);
+  /* Separates the title row from the form. */
+  border-bottom: 1px solid var(--line-soft);
+}
+
+/* Dialog title: one step under the page title. */
+.db-modal__title {
+  /* The shared h3 step from index.css. */
+  font-size: var(--step-h3);
+}
+
+/* Icon-only close button. */
+.db-modal__close {
+  /* The glyph sits centred in the target. */
+  display: grid;
+  /* Centring shorthand for grid. */
+  place-items: center;
+  /* The shared 44px touch floor at every width: it's the only way out besides Escape. */
+  min-width: var(--tap);
+  /* Same floor vertically. */
+  min-height: var(--tap);
+  /* No box of its own; the hover tint below shows it's a control. */
+  background: transparent;
+  /* Borderless icon button, as in BookingModal. */
+  border: 0;
+  /* Small-control radius for the hover tint. */
+  border-radius: var(--r-sm);
+  /* Secondary ink: present but not competing with the title. */
+  color: var(--ink-2);
+  /* It's a button. */
+  cursor: pointer;
+}
+
+/* Hover tint on pointer devices. */
+.db-modal__close:hover {
+  /* The sunk ground tone, the system's quiet hover. */
+  background: var(--ground-sunk);
+}
+
+/* Form area. */
+.db-modal__body {
+  /* 24px all round, the dialog's gutter. */
+  padding: var(--space-6);
+}
+
+/* Inside the dialog, the Composer's own card frame would be a card inside a card.
+   Only the frame is dropped; peer 3's fields, counter and spacing are untouched. */
+.db-modal__body .fd-composer {
+  /* The dialog already draws the frame. */
+  border: 0;
+  /* No inner padding on top of the body's 24px. */
+  padding: 0;
+  /* Same surface as the dialog. */
+  background: transparent;
+  /* No nested shadow under the dialog's own. */
+  box-shadow: none;
+}
+
+.db-discover {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  padding: 16px 18px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface);
+}
+
+.db-discover__label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--spruce);
+}
+
+.db-discover__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.db-qchip {
+  /* Now an <a> into /search; inline-block lets padding apply, no underline. */
+  display: inline-block;
+  text-decoration: none;
+  padding: 6px 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  font-size: var(--step-small);
+  color: var(--ink-2);
+  cursor: pointer;
+  transition: border-color 130ms ease, background 130ms ease, color 130ms ease;
+}
+
+.db-qchip:hover {
+  border-color: var(--spruce);
+  background: var(--spruce-tint);
+  color: var(--spruce);
+}
+
+/* ---- Posts (read-only preview; the composer is feed.css's .fd-composer) -- */
+
+.db-post {
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface);
+}
+
+.db-post__head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 18px 12px;
+}
+
+.db-post__who {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.db-post__name {
+  font-size: var(--step-title);
+  font-weight: 600;
+  letter-spacing: -0.012em;
+  /* Now a profile link: keep the name's ink, underline only on hover. */
+  color: inherit;
+  text-decoration: none;
+}
+
+/* Hover/focus cue that the name goes somewhere. */
+.db-post__name:hover {
+  /* Underline is the conventional "this is a link" signal. */
+  text-decoration: underline;
+}
+
+.db-post__role {
+  font-size: var(--step-small);
+  color: var(--ink-3);
+}
+
+.db-post__when {
+  margin-left: auto;
+  color: var(--ink-3);
+}
+
+.db-post__body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 0 18px 16px;
+  font-size: var(--step-body);
+  line-height: 1.62;
+  color: var(--ink-2);
+}
+
+/* Long bodies shouldn't break the column (URLs, unbroken tokens). */
+.db-post__body p {
+  /* Wrap anywhere rather than overflow. */
+  overflow-wrap: anywhere;
+  /* Keep authored line breaks, which a plain <p> would collapse. */
+  white-space: pre-line;
+  /* W3: prose stays readable on wide screens (~93ch at 1536 without this). */
+  max-width: var(--measure);
+}
+
+/* Stand-in line for a post with no body text (link / image without caption). */
+.db-post__empty {
+  /* Quieter than real content so it doesn't read as a quote. */
+  color: var(--ink-3);
+  font-style: italic;
+}
+
+/* "See all on Feed" sits left under the preview, not stretched. */
+.db-feed__all {
+  /* The column is a flex stack; don't let it stretch the button. */
+  align-self: flex-start;
+}
+
+.db-code {
+  margin: 0;
+  padding: 14px 16px;
+  border: 1px solid var(--line-soft);
+  border-left: 3px solid var(--spruce);
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+  overflow-x: auto;
+  font-family: var(--mono);
+  font-size: 0.8125rem;
+  line-height: 1.65;
+  color: var(--ink);
+  tab-size: 4;
+}
+
+/* ---- Right column ------------------------------------------------------ */
+
+.db-side {
+  position: sticky;
+  top: 94px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.db-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface);
+}
+
+.db-card__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.db-card__title {
+  font-size: var(--step-title);
+  font-weight: 700;
+  font-stretch: 110%;
+}
+
+.db-card__more {
+  font-size: var(--step-small);
+  font-weight: 500;
+}
+
+.db-card__stack {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+/* An upcoming session is a link to its /sessions detail; the slot block
+   inside is the visual, so the anchor itself adds nothing but focus. */
+.db-slotlink {
+  /* Block so the whole slot is the hit area. */
+  display: block;
+  /* Rounded to match .ui-slot so the focus ring follows its corners. */
+  border-radius: var(--r-md);
+  /* The slot block styles its own text; no link underline/colour leak. */
+  color: inherit;
+  text-decoration: none;
+}
+
+/* Hover: the same spruce border cue the chips use. */
+.db-slotlink:hover .ui-slot {
+  /* Signals "this opens something" without moving layout. */
+  border-color: var(--spruce);
+}
+
+/* Keyboard focus ring around the whole block. */
+.db-slotlink:focus-visible {
+  /* Offset so it doesn't sit on the block's own border. */
+  outline: 2px solid var(--spruce);
+  outline-offset: 2px;
+}
+
+/* A card's failure text + retry, stacked. */
+.db-card__error {
+  /* Message over button. */
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+/* Published offerings list in "Your availability". */
+.db-offers {
+  /* No bullets; each row is a title + meta pair. */
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  /* Stack rows. */
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  /* Full card width, so the left-aligned card doesn't shrink it. */
+  align-self: stretch;
+}
+
+/* One offering: title over duration · price. */
+.db-offer {
+  /* Stacked pair. */
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  /* Hairline between rows, not after the last. */
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+/* Last row needs no divider. */
+.db-offer:last-child {
+  /* Drop the trailing rule. */
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+/* Offering title. */
+.db-offer__title {
+  /* Body size, semibold: the thing people book. */
+  font-size: var(--step-body);
+  font-weight: 600;
+}
+
+.db-req {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--line-soft);
+  border-left: 3px solid var(--clay);
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+}
+
+.db-req__who {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+}
+
+/* The name + "Wants N minutes" column beside the avatar. A flex child won't
+   shrink below its longest word by default, so a long unbroken name or title
+   pushed the whole request card wider than a 328px phone column. */
+.db-req__who > div {
+  /* Allows the column to shrink to the space left after the avatar. */
+  min-width: 0;
+}
+
+.db-req__name {
+  font-size: var(--step-body);
+  font-weight: 600;
+  /* Breaks a long unbroken name instead of overflowing the card. */
+  overflow-wrap: anywhere;
+}
+
+.db-req__meta {
+  font-size: var(--step-small);
+  line-height: 1.45;
+  color: var(--ink-2);
+  /* Same for the booking title, which can be one long word. */
+  overflow-wrap: anywhere;
+}
+
+.db-req__slot {
+  font-size: var(--step-small);
+  font-weight: 500;
+  color: var(--clay);
+}
+
+.db-card--empty {
+  border-style: dashed;
+  background: transparent;
+  align-items: flex-start;
+}
+
+.db-empty {
+  font-size: var(--step-small);
+  line-height: 1.6;
+  color: var(--ink-3);
+}
+
+/* ---- Responsive ----------------------------------------------------------
+   The aside's own grid mechanics (2-up, then 1-up, then folding into the
+   single-column body, and unsticking .db-side once it's no longer beside a
+   fixed-height rail) live on .app-aside in components/appShell.css — this
+   page only has to handle its own content below that. */
+
+/* Shared W2 breakpoint for touch (was 720px, which left 721-767px at 34px targets). */
+@media (max-width: 767.98px) {
+  /* The 12px hit-area growth on a card-head link (below) and on an empty-state
+     link (above) met inside the 14px card gap and overlapped by up to 10px.
+     24px keeps the two hit areas apart and stays on the 8pt grid. */
+  .db-card {
+    /* Wider gap between card rows, phones only. */
+    gap: var(--space-6);
+  }
+
+  /* Thumb-sized: the chip is ~34px on a desktop pointer. */
+  .db-qchip {
+    /* The shared touch floor from index.css, not a local 44. */
+    min-height: var(--tap);
+    /* inline-flex so the label centres vertically in the taller chip. */
+    display: inline-flex;
+    /* Vertical centring of the label. */
+    align-items: center;
+  }
+
+  /* Text links that sit in tight rows: grow the hit area, not the layout.
+     Padding adds touch height; the equal negative margin gives that space
+     back so the row's rhythm is unchanged. */
+  .db-post__name,
+  .db-card__more,
+  .db-empty a {
+    /* Padding only applies vertically to block-ish boxes. The empty-state
+       "Discover" links are the only way forward from an empty card, so they get it too. */
+    display: inline-block;
+    /* 26px name / 20px "All sessions" + 2x12 ≥ the 44px floor. */
+    padding-block: 12px;
+    /* Cancels the padding's effect on surrounding layout. */
+    margin-block: -12px;
+  }
+}
+
+/* Shared W2 phone breakpoint (was 560px). */
+@media (max-width: 479.98px) {
+  .db-feed__head {
+    flex-direction: column;
+    align-items: flex-start;
+    /* 12px: the New post button now sits under the title block, not just a label. */
+    gap: var(--space-3);
+  }
+
+  /* Full-screen New post dialog: on a phone, writing a post is the whole task. */
+  .db-modal {
+    /* The dialog meets every screen edge. */
+    padding: 0;
+    /* Stretch, so the dialog's height fills the viewport. */
+    align-items: stretch;
+  }
+
+  /* Edge-to-edge sheet. */
+  .db-modal__dialog {
+    /* The 600px cap no longer applies. */
+    max-width: none;
+    /* Full height comes from the fixed backdrop. */
+    max-height: none;
+    /* No frame: the screen edge is the frame. */
+    border: 0;
+    /* Square corners: rounded corners on a full-screen sheet look like a bug. */
+    border-radius: 0;
+  }
+
+  /* Phone gutters inside the sheet. */
+  .db-modal__head,
+  .db-modal__body {
+    /* 16px, the app's phone gutter. */
+    padding-inline: var(--space-4);
+  }
+
+  /* The Post button clears the iPhone home indicator. */
+  .db-modal__body {
+    /* Body padding plus the safe area (0 where there is none). */
+    padding-bottom: calc(var(--space-6) + env(safe-area-inset-bottom));
+  }
+
+  .db-feed__title {
+    font-size: 1.5rem;
+  }
+
+  /* A long name + headline may wrap; the time then keeps to the right. */
+  .db-post__head {
+    flex-wrap: wrap;
+  }
+
+  /* Pushes the timestamp to the row's end even after a wrap. */
+  .db-post__when {
+    margin-left: auto;
+  }
+}

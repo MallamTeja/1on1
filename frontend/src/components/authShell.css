@@ -1,10 +1,36 @@
 /* ==========================================================================
-   Shared shell for Login and Register. Namespaced .au-.
-   ========================================================================== */
+ * Shared shell for Login and Register. Namespaced .au-.
+ *
+ * The .au- prefix means these rules cannot accidentally collide with the .ld-
+ * landing rules or the shared ui- primitives — but note that it does NOT
+ * affect specificity. Everything here is a single-class selector at (0,1,0),
+ * exactly like the ui- primitives, so where both apply to one element the
+ * winner is decided by SOURCE ORDER. This file is imported from
+ * AuthShell.tsx, which is reached through App, so it lands after index.css
+ * and wins those ties. See the long note in src/main.tsx.
+ * ========================================================================== */
 
 .au {
+  /* Grid, not flex, and this matters twice over: it is what makes the two
+   * panels equal-height siblings, and it is what lets the 900px breakpoint
+   * below reorder them with `order` without touching the JSX. */
   display: grid;
+  /* The FORM side is the wider track (1fr vs 0.86fr) even though the panel
+   * carries more copy. That is deliberate: the form's own width is capped at
+   * 402px by .au-card, so the extra track width buys breathing room around
+   * it rather than a wider input.
+   *
+   * `minmax(0, …)` rather than a bare fr on both: an fr track has an `auto`
+   * minimum, so the nowrapped mono clock labels inside the panel's slot
+   * blocks would force their track wider than its share and overflow the
+   * shell. This idiom recurs throughout landing.css for the same reason. */
   grid-template-columns: minmax(0, 0.86fr) minmax(0, 1fr);
+  /* `vh` and NOT `dvh`, deliberately. `dvh` re-measures as a mobile browser's
+   * URL bar collapses, which would resize the whole grid mid-scroll. This
+   * value only ever applies to the two-column desktop case anyway — the
+   * 900px block below releases it to 0 — so the mobile-viewport problem that
+   * `dvh` solves does not arise here. It looks like a bug to anyone who knows
+   * that story, hence this note. */
   min-height: 100vh;
   background: var(--ground);
 }
@@ -16,15 +42,28 @@
   flex-direction: column;
   gap: 40px;
   padding: 40px 48px 44px;
+  /* SOURCE-ORDER TRAP INSIDE ONE RULE. This is the `background` SHORTHAND,
+   * which resets background-image and background-size to their initial
+   * values. The gridline field below survives only because its longhands are
+   * written AFTER this line. Move this declaration down, or fold the colour
+   * into the shorthand "for tidiness", and the panel's calendar texture
+   * vanishes with no error anywhere. */
   background: var(--spruce-deep);
   color: var(--on-dark);
   /* A faint gridline field — the calendar showing through the panel. */
+  /* Two 1px linear-gradients rather than an image asset, because there are no
+   * image assets in this project and a repeating gradient costs no request.
+   * The 0.07 alpha is near the threshold of visibility on purpose: it should
+   * register as texture, not as a grid you can count. */
   background-image: linear-gradient(
       to right,
       rgba(143, 211, 193, 0.07) 1px,
       transparent 1px
     ),
     linear-gradient(to bottom, rgba(143, 211, 193, 0.07) 1px, transparent 1px);
+  /* 64px = 16 × the 4px rhythm base, so the gridlines land on the same rhythm
+   * as the panel's own 40px/48px padding instead of cutting through it at
+   * arbitrary offsets. */
   background-size: 64px 64px;
 }
 
@@ -32,29 +71,53 @@
   display: flex;
   flex-direction: column;
   gap: 22px;
+  /* Bottom-anchors the marketing copy inside a full-height flex column, which
+   * is what keeps the wordmark pinned to the top of the panel. Reset to 0 in
+   * the 900px block, because in the stacked layout there is no spare height
+   * to push against and the `auto` would silently do nothing. */
   margin-top: auto;
+  /* `ch`, not px: the measure tracks the FONT, so it stays a readable line
+   * length if the type size ever changes. */
   max-width: 42ch;
 }
 
 .au-panel__title {
+  /* A literal rem rather than --step-h2, because this heading is sized
+   * against the panel it lives in, not against the page type ramp. */
   font-size: 2rem;
   font-weight: 700;
+  /* Needs Archivo's `wdth` variable axis (requested in frontend/index.html);
+   * silently ignored without it. 116% sits between the 115% global heading
+   * width and the landing hero's 118%. */
   font-stretch: 116%;
+  /* Pure white, not --on-dark: the panel title is the one element here that
+   * should reach maximum contrast against the spruce. */
   color: #fff;
 }
 
 .au-panel__lede {
   font-size: 1rem;
+  /* Looser than the body default because this is marketing prose on a dark
+   * ground, where tight leading reads as dense. */
   line-height: 1.65;
   color: var(--on-dark-2);
 }
 
+/* Ties .ui-label at (0,1,0) and wins ONLY on source order — the elements that
+ * use it carry both classes. If it lost, the eyebrow would render at
+ * --ink-3 (#7d8985) on --spruce-deep (#0d3f36): roughly 2:1 contrast,
+ * effectively invisible, and no tool flags it. This is the single clearest
+ * payoff of the import order enforced in main.tsx. */
 .au-panel__label {
   color: var(--spruce-glow);
 }
 
+/* Same order-dependent override as .au-panel__label, same silent-contrast
+ * failure mode if it ever lost the tie. */
 .au-panel__fine {
   max-width: 40ch;
+  /* Loosest leading in the file: this is small print on a dark ground, the
+   * hardest combination to read. */
   line-height: 1.7;
   color: var(--on-dark-2);
 }
@@ -62,6 +125,8 @@
 .au-panel__slots {
   display: flex;
   flex-direction: column;
+  /* Tight 10px gap so a stack of real slot blocks reads as one schedule
+   * rather than as separate cards. */
   gap: 10px;
 }
 
@@ -73,14 +138,22 @@
 }
 
 .au-steps li {
+  /* Grid with a fixed first track, so every verb starts at the same x-offset
+   * regardless of whether the number is 01 or 06. */
   display: grid;
   grid-template-columns: 30px minmax(0, 1fr);
+  /* Baseline, not centre: the mono numeral and the sans verb have different
+   * cap heights, so centring visibly floats the number above the text. */
   align-items: baseline;
   gap: 6px;
   padding-bottom: 14px;
+  /* Raw rgba rather than a token because it must be translucent to pick up
+   * the spruce behind it — the same reason .ui-slot--dark uses rgba. */
   border-bottom: 1px solid rgba(143, 211, 193, 0.16);
 }
 
+/* Removes the trailing divider so the list does not end on a rule, and
+ * reclaims its padding so the panel's own gap is the only bottom spacing. */
 .au-steps li:last-child {
   border-bottom: 0;
   padding-bottom: 0;
@@ -90,7 +163,9 @@
   font-family: var(--mono);
   font-size: var(--step-small);
   font-weight: 500;
+  /* Tabular so 01–06 occupy identical widths and the verbs stay aligned. */
   font-variant-numeric: tabular-nums;
+  /* --spruce-glow: the numerals are the accent here, the verbs are the text. */
   color: var(--spruce-glow);
 }
 
@@ -101,6 +176,10 @@
 }
 
 .au-steps__body {
+  /* THREE children in a two-column grid. Without this the description would
+   * auto-place into column 1 on row 2 — sliding left underneath the numeral
+   * instead of aligning under the verb. Explicitly re-entering column 2 is
+   * what keeps the text block aligned, and it fails with no error. */
   grid-column: 2;
   font-size: var(--step-small);
   line-height: 1.6;
@@ -110,16 +189,24 @@
 /* ---- Right side: the form ---------------------------------------------- */
 
 .au-main {
+  /* Grid purely for `place-items: center` — the one-line way to centre the
+   * card on both axes. */
   display: grid;
   place-items: center;
   padding: 48px 32px;
+  /* White, against the panel's spruce: the split is the shell's whole idea. */
   background: var(--surface);
 }
 
 .au-card {
   display: flex;
   flex-direction: column;
+  /* width + max-width together: fill the available column up to a readable
+   * form width, rather than shrink-wrapping to the widest field. */
   width: 100%;
+  /* 402px is a measured form width — wide enough for an email address at
+   * --step-body without wrapping, narrow enough that the eye does not have
+   * to travel across a label/input pair. */
   max-width: 402px;
 }
 
@@ -127,13 +214,18 @@
   display: inline-flex;
   align-items: center;
   gap: 5px;
+  /* A deliberately large gap to the heading below: the back link is chrome,
+   * not part of the titling group. */
   margin-bottom: 40px;
   font-size: var(--step-small);
   font-weight: 500;
+  /* --ink-3 so it is legible but clearly subordinate to the form. */
   color: var(--ink-3);
 }
 
 .au-back:hover {
+  /* Darkens to the brand on hover — the only affordance it has, since the
+   * global reset removes link underlines. */
   color: var(--spruce);
 }
 
@@ -145,8 +237,12 @@
 }
 
 .au-title {
+  /* Slightly LARGER than the panel title (2.15 vs 2rem), because the form is
+   * the page's primary content and must out-rank the marketing headline. */
   font-size: 2.15rem;
   font-weight: 700;
+  /* Matches .au-panel__title so the two headings read as one family; needs
+   * Archivo's wdth axis. */
   font-stretch: 116%;
 }
 
@@ -159,10 +255,15 @@
 .au-form {
   display: flex;
   flex-direction: column;
+  /* 18px between fields. One `gap` governs it rather than per-field margins,
+   * so adding or removing a field cannot leave an orphaned margin behind. */
   gap: 18px;
 }
 
 .au-forgot {
+  /* Mono uppercase, matching .ui-field__label, so the "forgot it?" affordance
+   * reads as part of the label row rather than as body-copy link dropped into
+   * the form. */
   font-family: var(--mono);
   font-size: var(--step-label);
   font-weight: 500;
@@ -172,17 +273,32 @@
 }
 
 .au-submit {
+  /* A little extra separation from the last field, on top of the form's own
+   * 18px gap: the submit is a different kind of thing from an input. */
   margin-top: 6px;
 }
 
+/* Ties .ui-btn:hover at (0,2,0) across two files, and wins only because this
+ * stylesheet loads after index.css. The auth pages apply
+ * `ui-btn ui-btn--block au-submit` together, so hovering a DISABLED submit
+ * matches both rules — flip the import order and a mid-submit button turns
+ * spruce-deep and looks clickable again. */
 .au-submit:disabled {
+  /* Grey rather than a faded brand colour, so "not available" is unambiguous. */
   background: var(--ink-3);
+  /* `progress`, NOT `not-allowed`. The button is disabled because a request
+   * is in flight, not because the action is forbidden — `not-allowed` would
+   * tell the user they had done something wrong. */
   cursor: progress;
 }
 
 .au-error {
   padding: 11px 14px;
+  /* A mixed 32% brick frame keeps the box from shouting... */
   border: 1px solid color-mix(in oklab, var(--brick) 32%, var(--line));
+  /* ...while this full-strength 3px left stripe keeps it in the same visual
+   * system as .ui-field__error and a cancelled session. Declared AFTER the
+   * `border` shorthand on purpose: the shorthand would reset it. */
   border-left: 3px solid var(--brick);
   border-radius: var(--r-sm);
   background: var(--brick-tint);
@@ -195,22 +311,37 @@
   display: flex;
   align-items: center;
   gap: 14px;
+  /* Generous symmetric margin: this divider separates two whole sign-in
+   * methods, not two fields. */
   margin: 26px 0;
 }
 
+/* The two rules either side of the word "or", drawn as flex-grown
+ * pseudo-elements. This is what avoids two throwaway <span>s in the JSX. */
 .au-or::before,
 .au-or::after {
+  /* Mandatory — a pseudo-element with no `content` generates no box at all,
+   * so omitting this makes both rules disappear with no error. */
   content: "";
+  /* BOTH must grow equally; that is what keeps the label optically centred
+   * regardless of how wide the card is. */
   flex: 1;
   height: 1px;
   background: var(--line);
 }
 
+/* Deliberately NOT built on .ui-btn. A third-party sign-in button has to look
+ * neutral — reusing the filled brand button would present Google as the
+ * primary path, which the auth contract forbids (email+password is the core,
+ * Google is additive). The duplicated geometry is the price of that. */
 .au-google {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  /* 10px, slightly wider than .ui-btn's 8px, because Google's mark is busier
+   * than a line icon and needs more air. */
   gap: 10px;
+  /* Matches .ui-btn's 46px so the two buttons stack without a size jump. */
   min-height: 46px;
   padding: 0 20px;
   border: 1px solid var(--line);
@@ -220,10 +351,15 @@
   font-weight: 600;
   color: var(--ink);
   cursor: pointer;
+  /* Only the two properties that change on hover, and one of the four
+   * transitions in the whole project governed by the reduced-motion block at
+   * the end of index.css. */
   transition: border-color 140ms ease, background 140ms ease;
 }
 
 .au-google:hover {
+  /* Border and ground shift rather than a colour flood: the button must stay
+   * visually neutral even while responding. */
   border-color: var(--ink-3);
   background: var(--surface-2);
 }
@@ -231,42 +367,68 @@
 .au-foot {
   margin-top: 30px;
   padding-top: 22px;
+  /* --line-soft, not --line: this is an internal division inside the card, so
+   * it takes the lighter of the two hairline weights. */
   border-top: 1px solid var(--line-soft);
   font-size: var(--step-small);
   color: var(--ink-2);
 }
 
+/* Element-qualified at (0,1,1) so it beats the global `a` rule without a
+ * modifier class; the cross-link has to out-weigh the sentence around it. */
 .au-foot a {
   font-weight: 600;
 }
 
 /* Tablet and below: one column, and the FORM comes first. Nobody arriving at
-   /login wants to scroll past a marketing panel to reach the password box. */
+ * /login wants to scroll past a marketing panel to reach the password box.
+ *
+ * `order` is a grid/flex ITEM property, so this works only because .au is
+ * `display: grid` and the rule below collapses it to a single column. Doing
+ * it in CSS rather than by moving the JSX is deliberate: the DOM order stays
+ * panel-then-main, so the reading order and tab order are unchanged for
+ * assistive tech while the visual order flips. */
 @media (max-width: 900px) {
   .au {
     grid-template-columns: minmax(0, 1fr);
+    /* The PAIRED half of the reorder. It releases the 100vh from the base
+     * rule — without it the stacked panel would still be forced to a full
+     * viewport height and would push the form a whole screen down, so
+     * reordering alone would just move the problem rather than fix it. */
     min-height: 0;
   }
 
   .au-main {
+    /* The reorder itself: negative order pulls the form above the panel. */
     order: -1;
+    /* Asymmetric bottom padding, because the panel now follows it and needs
+     * visible separation. */
     padding: 36px 24px 48px;
   }
 
   .au-card {
+    /* Wider than the desktop 402px: with no panel competing for width, a
+     * slightly longer measure is the better use of a tablet screen. */
     max-width: 460px;
   }
 
   .au-panel {
+    /* Everything tightens once the panel is a secondary band below the form
+     * rather than a full-height column beside it. */
     gap: 24px;
     padding: 32px 24px 36px;
   }
 
   .au-panel__body {
+    /* See the base rule: `auto` has nothing to push against once the panel is
+     * no longer full-height, so it is reset explicitly rather than left to
+     * silently do nothing. */
     margin-top: 0;
   }
 
   .au-panel__title {
+    /* Drops well below .au-title's 2.15rem, reinforcing that the form is now
+     * the page's primary content. */
     font-size: 1.5rem;
   }
 
@@ -278,11 +440,17 @@
 @media (max-width: 720px) {
   /* Grow the tap area without moving the label row it sits on. */
   .au-forgot {
+    /* The margin exactly cancels the padding, so the link's hit area grows to
+     * ~40px while its BOX stays the same height. The row it must not disturb
+     * is .ui-field__top, which aligns its children on `baseline` — any real
+     * height change there would shift the field label beside it. */
     padding: 10px 0;
     margin: -10px 0;
   }
 
   .au-google {
+    /* 46px → 48px: both buttons go to a comfortable thumb target, matching
+     * the input height so the whole form is one rhythm on a phone. */
     min-height: 48px;
   }
 
@@ -292,6 +460,8 @@
 }
 
 @media (max-width: 520px) {
+  /* Phone. Only padding and heading sizes change — the layout is already a
+   * single column from the 900px block, so there is no structural work left. */
   .au-main {
     padding: 28px 20px 40px;
   }
