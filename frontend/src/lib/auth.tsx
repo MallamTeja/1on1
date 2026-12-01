@@ -16,7 +16,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { refreshSession, setAccessToken } from "./api";
+import { refreshSession, setAccessToken, setSessionListener } from "./api";
 import type { AuthResponse, UserResponse } from "./types";
 
 type AuthState = {
@@ -67,7 +67,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const started = useRef(false);
 
   useEffect(() => {
-    if (started.current) return;
+    // Any refresh api.ts runs on its own (a page's 401 retry) reports here, so
+    // the shell shows the new user — or signed-out when the refresh was refused.
+    // Registered on every mount (idempotent: replaces, never appends), BEFORE
+    // the early return, so a StrictMode remount re-registers after cleanup.
+    setSessionListener((session) => setUser(session?.user ?? null));
+    // Unregister on unmount so a dead provider is never called.
+    const cleanup = () => setSessionListener(null);
+    if (started.current) return cleanup;
     started.current = true;
 
     // A hard refresh loses the in-memory access token, so the only way back
@@ -81,6 +88,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         /* not signed in — nothing to restore */
       })
       .finally(() => setLoading(false));
+    // Same cleanup as the early-return branch above.
+    return cleanup;
   }, []);
 
   return (

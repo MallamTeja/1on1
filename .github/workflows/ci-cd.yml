@@ -14,13 +14,18 @@ jobs:
       - name: Checkout Code
         uses: actions/checkout@v4
 
+      # Node 26 LTS, matching engines.node "26.x" and devEngines.runtime in the
+      # root package.json — CI must run what developers and Vercel run.
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 26
 
+      # Not corepack: Node 25+ no longer bundles it, so `corepack enable` fails
+      # on 26. With no `version:` input the action reads packageManager
+      # (pnpm@12.25.1) from package.json — one pin, no second copy to drift.
       - name: Install pnpm
-        run: corepack enable && corepack prepare pnpm@11.25.0 --activate
+        uses: pnpm/action-setup@v4
 
       - name: Install Dependencies
         run: pnpm install --frozen-lockfile
@@ -34,6 +39,11 @@ jobs:
       - name: Verify Navigation & Route Links
         run: pnpm --filter 1on1-frontend run check:links
 
+      # The 401 refresh-retry is the one frontend path where a race logs users
+      # out; scripts/check-api.mts proves single-flight + retry-once on Node 26.
+      - name: Verify API refresh-retry
+        run: pnpm --filter 1on1-frontend run check:api
+
       - name: Production Build
         run: pnpm --filter 1on1-frontend run build
 
@@ -44,13 +54,16 @@ jobs:
       - name: Checkout Code
         uses: actions/checkout@v4
 
+      # Same Node 26 as the frontend job; this one used to say 24 while the
+      # other said 22, so the two jobs were testing different runtimes.
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 24
+          node-version: 26
 
+      # Same reasoning as the frontend job: no corepack on Node 26.
       - name: Install pnpm
-        run: corepack enable && corepack prepare pnpm@11.25.0 --activate
+        uses: pnpm/action-setup@v4
 
       - name: Install Dependencies
         run: pnpm install --frozen-lockfile

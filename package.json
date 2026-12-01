@@ -15,16 +15,24 @@
   ],
   "author": "Teja Mallam",
   "license": "ISC",
-  "packageManager": "pnpm@11.25.0",
+  "packageManager": "pnpm@12.25.1",
   "devEngines": {
+    "runtime": {
+      "name": "node",
+      "version": "26.14.0",
+      "onFail": "download"
+    },
     "packageManager": {
       "name": "pnpm",
-      "version": "11.25.0",
+      "version": "12.25.1",
       "onFail": "download"
     }
   },
   "type": "module",
   "devDependencies": {
-    "concurrently": "^8.2.2"
+    "concurrently": "^10.0.7"
+  },
+  "engines": {
+    "node": "26.x"
   }
 }

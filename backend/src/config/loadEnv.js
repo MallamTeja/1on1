@@ -14,9 +14,9 @@
  *   So in a file written like this:
  *
  *       import { config } from './config/env.js';   // <- runs FIRST
- *       dotenv.config({ path: ... });               // <- runs SECOND
+ *       process.loadEnvFile(...);                   // <- runs SECOND
  *
- *   env.js reads process.env before dotenv has put anything in it. Every
+ *   env.js reads process.env before the .env loader has put anything in it. Every
  *   variable is undefined, every default silently applies, and the .env file
  *   appears to be ignored. Nothing errors — you just get a server that quietly
  *   runs on the wrong configuration. With `require()` this bug does not exist,
@@ -36,7 +36,8 @@
  */
 import path from 'path';
 import { fileURLToPath } from 'url';
-import dotenv from 'dotenv';
+// No dotenv import: Node's built-in process.loadEnvFile() (available since Node 21.7)
+// does the same job, so the dependency was deleted on 2026-12-01.
 
 // In CommonJS, Node injected `__filename` and `__dirname` into every module. ES
 // modules are a language standard rather than a Node one, so those Node-only
@@ -67,7 +68,15 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 // An explicit path (rather than dotenv's default of process.cwd()) is what
 // makes this correct no matter which directory the server was started from.
 //
-// This MUTATES the global process.env as a side effect. If the file does not
-// exist dotenv does not throw — process.env is simply left as it was, which is
-// why the app still boots on a fresh clone with no .env at all.
-dotenv.config({ path: path.join(__dirname, '../../../.env') });
+// This MUTATES the global process.env as a side effect. Like dotenv, it never
+// overwrites a variable the shell already set (verified on Node 26), which is
+// what lets tests and the CLI override the file.
+try {
+  // Same repo-root file dotenv used to read; built into Node, zero deps.
+  process.loadEnvFile(path.join(__dirname, '../../../.env'));
+} catch (err) {
+  // Unlike dotenv, a missing file THROWS ENOENT. Swallow only that, so the app
+  // still boots on a fresh clone with no .env at all; a malformed file or a
+  // permissions error still surfaces.
+  if (err?.code !== 'ENOENT') throw err;
+}

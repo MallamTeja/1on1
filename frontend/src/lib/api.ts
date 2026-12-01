@@ -6,7 +6,9 @@
  * sending it with `credentials: "include"`; the short-lived access token comes
  * back in a response body and is held in memory only.
  *
- * Scope: this is the auth surface only. More calls get added as features land.
+ * Scope: the auth calls, plus apiRequest() — the shared request core (401 ->
+ * single-flight refresh -> one retry) that feature clients like usersApi.ts
+ * build on, so the retry logic exists exactly once.
  *
  * The Node backend implements every endpoint below (see backend/src/routes/).
  * The NetworkError path still matters: it is what keeps the pages walkable when
@@ -18,7 +20,9 @@ import type { AuthResponse } from "./types";
  * Empty default is correct: `vite.config.js` proxies `/api` to
  * http://localhost:5000 in dev, so same-origin relative paths just work.
  */
-const API_BASE: string = import.meta.env.VITE_API_BASE_URL ?? "";
+// `?.` because import.meta.env exists only under Vite; plain Node (which runs
+// scripts/check-api.mts against this file) has no env object at all.
+const API_BASE: string = import.meta.env?.VITE_API_BASE_URL ?? "";
 
 /**
  * The short-lived access token, held in memory only (see the file header).
@@ -67,19 +71,53 @@ export class NetworkError extends Error {
   }
 }
 
-async function post(path: string, body?: unknown): Promise<unknown> {
+/** HTTP verbs the API uses; a union so a typo fails typecheck, not at runtime. */
+export type HttpMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
+
+/**
+ * Who to tell when a refresh changes the session behind React's back — i.e. a
+ * 401 retry deep inside some page's request. AuthProvider registers itself
+ * here so the shell sees the new user, or sees signed-out when refresh fails.
+ * One listener, not a list: there is exactly one AuthProvider.
+ */
+let sessionListener: ((session: AuthResponse | null) => void) | null = null;
+
+export function setSessionListener(
+  listener: ((session: AuthResponse | null) => void) | null
+): void {
+  // Replaced, not appended, so a StrictMode remount cannot register twice.
+  sessionListener = listener;
+}
+
+/**
+ * The refresh currently on the wire, shared by every caller that needs one.
+ * The refresh cookie is single-use: two concurrent refreshes would each
+ * present the same cookie, the second would lose, and the user would be
+ * logged out. Handing every concurrent caller the SAME promise is the fix.
+ */
+let refreshInFlight: Promise<AuthResponse> | null = null;
+
+/** One fetch, no retry: the shared bottom layer of apiRequest(). */
+async function send(method: HttpMethod, path: string, body?: unknown): Promise<unknown> {
+  // Declared outside the try so the status checks below can read it.
   let response: Response;
   try {
     response = await fetch(`${API_BASE}${path}`, {
-      method: "POST",
+      // Explicit verb; usersApi needs GET/PATCH/DELETE, auth needs POST.
+      method,
+      // Sends the HTTP-only refresh cookie; it never touches JS.
       credentials: "include",
       headers: {
-        ...(body ? { "Content-Type": "application/json" } : {}),
+        // Only claim JSON when there is a body, or Express parses nothing.
+        ...(body !== undefined ? { "Content-Type": "application/json" } : {}),
+        // Read per call: the token changes on every refresh.
         ...authHeader(),
       },
-      body: body ? JSON.stringify(body) : undefined,
+      // undefined (not "null") keeps GET/DELETE bodiless.
+      body: body !== undefined ? JSON.stringify(body) : undefined,
     });
   } catch {
+    // fetch only rejects when no response arrived at all.
     throw new NetworkError(`${path} could not be reached`);
   }
 
@@ -102,16 +140,86 @@ async function post(path: string, body?: unknown): Promise<unknown> {
 }
 
 /**
+ * Every API call goes through here. On a 401 from a non-auth endpoint it
+ * refreshes the session ONCE (sharing any refresh already in flight) and
+ * retries ONCE. Exported so usersApi.ts and later feature clients get the
+ * same behaviour instead of each growing its own retry.
+ */
+export async function apiRequest(
+  method: HttpMethod,
+  path: string,
+  body?: unknown
+): Promise<unknown> {
+  try {
+    // Happy path: one request, no refresh.
+    return await send(method, path, body);
+  } catch (err) {
+    // Only an expired/missing access token earns a retry. /api/auth/* is
+    // excluded: there a 401 means "wrong password" or "no session", and a
+    // refresh would either be pointless or recurse into itself.
+    const retryable =
+      err instanceof ApiError && err.status === 401 && !path.startsWith("/api/auth/");
+    // Anything else (403, 404, 500, network) is the caller's to handle.
+    if (!retryable) throw err;
+    try {
+      // Shared single-flight refresh; also sets the new access token.
+      await refreshSession();
+    } catch {
+      // Refresh refused or unreachable: the original 401 is the honest error.
+      throw err;
+    }
+    // Exactly one retry with the new token; a second 401 is a real denial.
+    return send(method, path, body);
+  }
+}
+
+/** POST through the retrying core; kept so the auth calls below read plainly. */
+function post(path: string, body?: unknown): Promise<unknown> {
+  // Auth paths skip the retry inside apiRequest, so this is effectively one fetch.
+  return apiRequest("POST", path, body);
+}
+
+/**
  * Exchange the HTTP-only refresh cookie for a fresh access token. The body
  * carries `user` too — every caller should read the signed-in user from
  * *this* response rather than from anything left over from a previous
  * session, since it is the only place that is guaranteed current.
  *
- * The refresh cookie is single-use and rotates on every call, so this must
- * never be fired twice concurrently — see the `started` ref in ./auth.tsx.
+ * SINGLE-FLIGHT: the cookie is single-use and rotates on every call, so all
+ * concurrent callers (AuthProvider's mount, any number of 401 retries) share
+ * one network call. A second call made after the first settled starts a new
+ * one — that is a genuine new refresh, not a race.
  */
-export function refreshSession() {
-  return post("/api/auth/refresh") as Promise<AuthResponse>;
+export function refreshSession(): Promise<AuthResponse> {
+  // Join the refresh already on the wire rather than racing it.
+  if (refreshInFlight) return refreshInFlight;
+  refreshInFlight = (post("/api/auth/refresh") as Promise<AuthResponse>)
+    .then((session) => {
+      // Token first, so a retry issued right after this resolves carries it.
+      setAccessToken(session.accessToken);
+      // Lets AuthProvider update the user even when a page triggered this.
+      sessionListener?.(session);
+      // Callers still get the full AuthResponse.
+      return session;
+    })
+    .catch((err: unknown) => {
+      // Only a server "no" means signed out; a network blip must not log
+      // the user out of a tab that may recover on the next call.
+      if (err instanceof ApiError) {
+        // Drop the dead access token so no request keeps sending it.
+        setAccessToken(null);
+        // Tell the shell the session is gone.
+        sessionListener?.(null);
+      }
+      // Re-throw so each caller can branch (AuthProvider: "signed out").
+      throw err;
+    })
+    .finally(() => {
+      // Clear the slot only after settling, so late joiners still share it.
+      refreshInFlight = null;
+    });
+  // Every concurrent caller receives this same promise.
+  return refreshInFlight;
 }
 
 export function loginWithPassword(email: string, password: string) {

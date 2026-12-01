@@ -21,7 +21,7 @@
  *   to CloudWatch, pasted into issues and screenshotted into chat.
  *
  * WHERE THE VALUES COME FROM
- *   backend/src/server.js calls dotenv.config() against the REPO-ROOT .env
+ *   backend/src/server.js loads (via ./loadEnv.js, process.loadEnvFile) the REPO-ROOT .env
  *   before importing this module, so `process.env` is already populated by the
  *   time anything here runs. See backend/.env.example for the full list.
  * =============================================================================

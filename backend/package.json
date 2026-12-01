@@ -11,21 +11,23 @@
     "migrate": "node --env-file-if-exists=../.env node_modules/node-pg-migrate/bin/node-pg-migrate.js --migrations-dir migrations",
     "migrate:up": "node --env-file-if-exists=../.env node_modules/node-pg-migrate/bin/node-pg-migrate.js --migrations-dir migrations up",
     "migrate:down": "node --env-file-if-exists=../.env node_modules/node-pg-migrate/bin/node-pg-migrate.js --migrations-dir migrations down",
-    "migrate:test": "node --env-file-if-exists=../.env node_modules/node-pg-migrate/bin/node-pg-migrate.js --migrations-dir migrations -d TEST_DATABASE_URL up",
-    "migrate:test:down": "node --env-file-if-exists=../.env node_modules/node-pg-migrate/bin/node-pg-migrate.js --migrations-dir migrations -d TEST_DATABASE_URL down",
-    "test:pg": "node --env-file-if-exists=../.env --test \"tests/**/*.test.js\""
+    "migrate:test": "node --env-file-if-exists=../.env scripts/guard-test-db.mjs && node --env-file-if-exists=../.env node_modules/node-pg-migrate/bin/node-pg-migrate.js --migrations-dir migrations -d TEST_DATABASE_URL up",
+    "migrate:test:down": "node --env-file-if-exists=../.env scripts/guard-test-db.mjs && node --env-file-if-exists=../.env node_modules/node-pg-migrate/bin/node-pg-migrate.js --migrations-dir migrations -d TEST_DATABASE_URL down",
+    "test:pg": "node --env-file-if-exists=../.env scripts/guard-test-db.mjs && node --env-file-if-exists=../.env --test \"tests/**/*.test.js\""
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",
     "cookie-parser": "^1.4.7",
-    "cors": "^2.8.5",
-    "dotenv": "^16.3.1",
-    "express": "^4.18.2",
-    "jose": "^6.2.11",
-    "pg": "^8.23.0"
+    "cors": "^2.8.6",
+    "express": "^5.3.0",
+    "jose": "^6.2.18",
+    "pg": "^8.23.1"
   },
   "devDependencies": {
     "node-pg-migrate": "^9.0.0",
-    "nodemon": "^3.0.1"
+    "nodemon": "^3.1.14"
+  },
+  "engines": {
+    "node": "26.x"
   }
 }

@@ -55,6 +55,42 @@ export default defineConfig({
   // takes all defaults.
   plugins: [react()],
 
+  // Production bundle shape. Signed-in pages are already React.lazy, so what
+  // kept the entry chunk over 500 kB was vendor code, which lazy loading
+  // cannot move. Splitting it out shrinks the entry AND lets browsers keep the
+  // vendor chunks cached across app deploys (they change only on upgrades).
+  // Deliberately NOT raising chunkSizeWarningLimit: that hides the problem.
+  build: {
+    // Vite 8 bundles with Rolldown; its options live here (rollupOptions is the
+    // Vite <=7 name). Verified against rolldown's manual-code-splitting docs.
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: [
+            {
+              // React core + its scheduler: the largest, most stable vendor
+              // code. Anchored on `node_modules/<pkg>/` so `react-router`
+              // cannot match `react` (pnpm's .pnpm/x/node_modules/<pkg>/ ends
+              // the same way). [\\/] covers Windows path separators.
+              name: 'vendor-react',
+              test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/,
+              // Higher priority wins when a module could match two groups.
+              priority: 20,
+            },
+            {
+              // Router in its own chunk: it upgrades on a different cadence
+              // from React, so one bump should not bust the other's cache.
+              name: 'vendor-router',
+              test: /node_modules[\\/](react-router|react-router-dom)[\\/]/,
+              // Below React so any overlap resolves to the React chunk.
+              priority: 10,
+            },
+          ],
+        },
+      },
+    },
+  },
+
   // Dev-server-only settings. Everything under `server` is ignored by `vite build`.
   server: {
     // Serve the app on http://localhost:3000 instead of Vite's default 5173.
