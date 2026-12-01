@@ -14,7 +14,7 @@ import "./dashboard.css";
  * every data panel it drew depends on an endpoint that arrives in a LATER wave:
  *
  *   feed preview + "New post" (Composer)   GET /api/feed, POST /api/posts      Feed/Search wave
- *   Discover chips                         /search route                       Feed/Search wave
+ *   Discover chips                         skill/availability search           later (name search only today)
  *   Upcoming, Requests to answer           GET /api/bookings/me, transitions   Offerings/Sessions/Bookings wave
  *   Your availability                      GET /api/users/:id/offerings        Offerings/Sessions/Bookings wave
  *
@@ -74,11 +74,13 @@ export default function Dashboard() {
           </div>
         </div>
 
-        {/* Empty feed, stated plainly: following works today (on profiles),
-            showing their posts needs the Feed wave. */}
+        {/* Empty feed, stated plainly: finding and following people works
+            today (Discover), showing their posts needs the Feed wave. */}
         <p className="db-empty">
           Posts from people you follow will appear here once posting opens. You
-          can already follow people from their profile pages.
+          can already find people on{" "}
+          {/* Real route since wave 2 (Search). */}
+          <Link to="/search">Discover</Link> and follow them.
         </p>
 
         {/* The one working destination from here: your own profile (read,

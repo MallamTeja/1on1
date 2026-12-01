@@ -123,6 +123,9 @@ import { authRouter } from './routes/auth.js';
 import { googleAuthRouter } from './routes/googleAuth.js';
 // Profiles and the follow graph (logged-in landing wave, 2026-12-01).
 import { usersRouter } from './routes/users.js';
+// Timeline, posts, likes and comments (feed wave, 2026-12-01).
+import { feedRouter } from './routes/feed.js';
+import { postsRouter } from './routes/posts.js';
 import { notFound, errorHandler } from './middleware/errorHandler.js';
 
 // -----------------------------------------------------------------------------
@@ -343,6 +346,13 @@ app.use('/api/auth/google', googleAuthRouter);
 // these are resources, not session mechanics; the router applies requireAuth
 // per route since GET /:id must stay readable anonymously.
 app.use('/api/users', usersRouter);
+
+// GET /api/feed: the signed-in timeline. Its own prefix because it is a
+// view across many users' posts, not a resource of one.
+app.use('/api/feed', feedRouter);
+// /api/posts/*: posts are resources with their own ids; likes and comments
+// nest under the post they belong to.
+app.use('/api/posts', postsRouter);
 
 // -----------------------------------------------------------------------------
 // FALLBACKS — must be registered LAST

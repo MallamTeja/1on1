@@ -1,0 +1,562 @@
+/* ==========================================================================
+   Feed content column. Namespaced .fd-. Renders inside AppShell's middle
+   grid column — see components/appShell.css for the surrounding chrome.
+   ========================================================================== */
+
+.fd-main {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.fd-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  padding-bottom: 4px;
+}
+
+.fd-title {
+  font-size: 1.75rem;
+}
+
+/* ---- Posts --------------------------------------------------------------- */
+
+.fd-post {
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface);
+}
+
+.fd-post__head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 18px 12px;
+}
+
+.fd-avatar {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 38px;
+  height: 38px;
+  border-radius: var(--r-md);
+  background: var(--spruce-tint);
+  color: var(--spruce);
+  font-family: var(--mono);
+  font-size: var(--step-small);
+  font-weight: 600;
+}
+
+.fd-post__who {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.fd-post__name {
+  font-size: var(--step-title);
+  font-weight: 600;
+  letter-spacing: -0.012em;
+}
+
+.fd-post__role {
+  font-size: var(--step-small);
+  color: var(--ink-3);
+}
+
+.fd-post__when {
+  margin-left: auto;
+  color: var(--ink-3);
+  white-space: nowrap;
+}
+
+.fd-post__body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 0 18px 16px;
+  font-size: var(--step-body);
+  line-height: 1.62;
+  color: var(--ink-2);
+}
+
+.fd-post__actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 12px;
+  border-top: 1px solid var(--line-soft);
+}
+
+.fd-act {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 34px;
+  padding: 0 11px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: transparent;
+  font-size: var(--step-small);
+  font-weight: 500;
+  color: var(--ink-3);
+  cursor: pointer;
+  transition: background 130ms ease, color 130ms ease;
+}
+
+.fd-act:hover {
+  background: var(--surface-2);
+  color: var(--spruce);
+}
+
+.fd-act--end {
+  margin-left: auto;
+}
+
+/* 1on1: Like is a real toggle here (the donor had no like endpoint). Brick is
+   the palette's warm accent; aria-pressed is the single source of the state,
+   so the colour can never disagree with what assistive tech announces. */
+.fd-act[aria-pressed="true"] {
+  color: var(--brick);
+}
+
+/* Disabled mid-request: keep the colour, drop the pointer, so a double tap
+   reads as "busy" rather than "broken". */
+.fd-act:disabled {
+  cursor: progress;
+}
+
+.fd-code {
+  margin: 0;
+  padding: 14px 16px;
+  border: 1px solid var(--line-soft);
+  border-left: 3px solid var(--spruce);
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+  overflow-x: auto;
+  font-family: var(--mono);
+  font-size: 0.8125rem;
+  line-height: 1.65;
+  color: var(--ink);
+  tab-size: 4;
+}
+
+.fd-link {
+  display: inline-block;
+  padding: 10px 13px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+  font-size: var(--step-small);
+  font-weight: 500;
+  word-break: break-all;
+}
+
+/* Rendered when a post's link doesn't pass the http(s)-only check — shown as
+   inert text rather than a clickable href. See lib/types.ts#safeHttpUrl. */
+.fd-link--unsafe {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.fd-media {
+  display: grid;
+  place-items: center;
+  min-height: 140px;
+  border: 1px dashed var(--line);
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+  font-family: var(--mono);
+  font-size: var(--step-label);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+
+.fd-media-img {
+  display: block;
+  width: 100%;
+  max-height: 420px;
+  object-fit: cover;
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+}
+
+/* ---- Poll -------------------------------------------------------------- */
+
+.fd-poll {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.fd-poll__row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 40px;
+  padding: 0 13px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.fd-poll__fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: var(--spruce-tint);
+}
+
+.fd-poll__option {
+  position: relative;
+  font-size: var(--step-small);
+  font-weight: 500;
+  color: var(--ink);
+}
+
+.fd-poll__share {
+  position: relative;
+  margin-left: auto;
+  font-size: var(--step-small);
+  font-weight: 600;
+  color: var(--spruce);
+}
+
+/* ---- Empty / loading states ---------------------------------------------- */
+
+.fd-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 28px;
+  border: 1px dashed var(--line);
+  border-radius: var(--r-md);
+}
+
+.fd-empty__title {
+  font-size: var(--step-title);
+  font-weight: 700;
+}
+
+.fd-empty__body {
+  max-width: 46ch;
+  font-size: var(--step-small);
+  line-height: 1.6;
+  color: var(--ink-3);
+}
+
+.fd-skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.fd-skeleton__card {
+  height: 128px;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--r-md);
+  background: linear-gradient(
+    100deg,
+    var(--surface) 40%,
+    var(--surface-2) 55%,
+    var(--surface) 70%
+  );
+  background-size: 220% 100%;
+  animation: fd-shimmer 1.4s ease-in-out infinite;
+}
+
+@keyframes fd-shimmer {
+  0% {
+    background-position: 120% 0;
+  }
+  100% {
+    background-position: -20% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fd-skeleton__card {
+    animation: none;
+  }
+}
+
+/* ---- Links inside a post header (was inline style in Feed.tsx) ------------- */
+
+/* The avatar is a <Link>; it should look like a tile, not underlined text. */
+a.fd-avatar {
+  text-decoration: none; /* Replaces the old inline style so CSS owns presentation. */
+}
+
+/* Author name link reads as a name, with the link affordance on hover/focus only. */
+.fd-post__name {
+  color: inherit; /* Keeps the header's ink instead of default link colour. */
+  text-decoration: none; /* Same reason; underline appears on hover below. */
+}
+
+/* Hover/focus show it's a link without colouring every name in the feed. */
+.fd-post__name:hover,
+.fd-post__name:focus-visible {
+  text-decoration: underline; /* Standard link cue at the moment it matters. */
+}
+
+/* Delete control sits after the timestamp. */
+.fd-post__delete {
+  flex: 0 0 auto; /* Never squeezed by a long name. */
+}
+
+/* Delete failure, inset to line up with the post body. */
+.fd-post__error {
+  margin: 0 18px 12px; /* Same horizontal inset as .fd-post__body. */
+}
+
+/* ---- Read-only counts ------------------------------------------------------ */
+
+/* Like/repost/bookmark have no backend endpoint, so they're plain figures: same layout as .fd-act, none of its interactivity cues. */
+.fd-act--static {
+  cursor: default; /* No pointer: there's nothing to click. */
+}
+
+/* Cancel .fd-act's hover so a static figure never looks pressable. */
+.fd-act--static:hover {
+  background: transparent; /* Undo the hover tint. */
+  color: var(--ink-3); /* Undo the hover colour change. */
+}
+
+/* Visible keyboard focus on the Comments toggle (the one real button in the row). */
+.fd-act:focus-visible {
+  outline: 2px solid var(--spruce); /* Clear focus ring. */
+  outline-offset: 2px; /* Off the icon and number. */
+}
+
+/* ---- Code posts -------------------------------------------------------------- */
+
+/* figure wrapper for language label + code block. */
+.fd-code-wrap {
+  display: flex; /* Stack label over code. */
+  flex-direction: column; /* Vertical. */
+  gap: 6px; /* Label sits close to its block. */
+  margin: 0; /* Reset UA figure margin. */
+  min-width: 0; /* Lets the pre scroll horizontally instead of widening the card. */
+}
+
+/* Language label. */
+.fd-code-lang {
+  color: var(--spruce); /* Ties it to the code block's spruce edge. */
+}
+
+/* ---- Composer ------------------------------------------------------------------ */
+
+/* Same card language as a post so the composer reads as "a post you're writing". */
+.fd-composer {
+  display: flex; /* Stack fields. */
+  flex-direction: column; /* Vertical. */
+  gap: 12px; /* Field spacing. */
+  padding: 16px 18px; /* Matches the post card's inner padding. */
+  border: 1px solid var(--line); /* Card edge. */
+  border-radius: var(--r-md); /* Card corner. */
+  background: var(--surface); /* Card surface. */
+}
+
+/* The type select doesn't need full width. */
+.fd-composer__type {
+  max-width: 220px; /* Wide enough for "Image (by URL)". */
+}
+
+/* Hint/error on the left, Post button on the right. */
+.fd-composer__foot {
+  display: flex; /* One row. */
+  align-items: center; /* Button aligns with a one-line message. */
+  justify-content: space-between; /* Push the button to the edge. */
+  gap: 12px; /* Space when the message wraps. */
+}
+
+/* Validation hint. */
+.fd-composer__msg {
+  font-size: var(--step-small); /* Secondary text. */
+  color: var(--ink-3); /* Muted: a hint, not an error. */
+}
+
+/* Server/transport failure. */
+.fd-composer__msg--error {
+  color: var(--brick); /* The error colour index.css uses for invalid fields. */
+}
+
+/* ---- Textareas (composer + comments) ------------------------------------------- */
+
+/* .ui-field__input is sized for single-line inputs (min-height, no vertical padding); textareas need room. */
+.fd-textarea {
+  min-height: 0; /* Let `rows` decide the height instead of the input min-height. */
+  padding: 10px 14px; /* Vertical padding .ui-field__input omits. */
+  line-height: 1.55; /* Comfortable multi-line reading. */
+  resize: vertical; /* Grow taller, never wider than the column. */
+  font: inherit; /* Textareas don't inherit the page font by default. */
+}
+
+/* Monospace while writing code, matching how it will render. */
+.fd-textarea--code {
+  font-family: var(--mono); /* Same face as .fd-code. */
+  font-size: 0.8125rem; /* Same size as .fd-code. */
+  tab-size: 4; /* Same tab width as .fd-code. */
+}
+
+/* ---- Comments drawer ------------------------------------------------------------ */
+
+/* Thread region under the action row. */
+.fd-comments {
+  display: flex; /* Stack list, more-button, form. */
+  flex-direction: column; /* Vertical. */
+  gap: 12px; /* Section spacing. */
+  padding: 14px 18px 16px; /* Matches card insets. */
+  border-top: 1px solid var(--line-soft); /* Separates it from the action row. */
+  background: var(--surface-2); /* Recessed tone: it belongs to the post but is secondary. */
+}
+
+/* Loading/empty/error line. */
+.fd-comments__state {
+  display: flex; /* Message and retry side by side. */
+  align-items: center; /* Vertically aligned. */
+  gap: 10px; /* Space between them. */
+  font-size: var(--step-small); /* Secondary text. */
+  color: var(--ink-3); /* Muted. */
+}
+
+/* Ordered list: comments have a real order (oldest first). */
+.fd-comments__list {
+  display: flex; /* Stack comments. */
+  flex-direction: column; /* Vertical. */
+  gap: 12px; /* Space between comments. */
+  margin: 0; /* Reset UA list margin. */
+  padding: 0; /* Reset UA indent. */
+  list-style: none; /* No numerals: order is visual, not counted. */
+}
+
+/* One comment: avatar + text column. */
+.fd-comment {
+  display: flex; /* Side by side. */
+  align-items: flex-start; /* Avatar stays top-aligned on long comments. */
+  gap: 10px; /* Avatar gutter. */
+}
+
+/* Smaller avatar for comments so they sit under the post's hierarchy. */
+.fd-avatar--sm {
+  width: 30px; /* Smaller than the post's 38px. */
+  height: 30px; /* Square. */
+  font-size: var(--step-label); /* Initials scale down with the tile. */
+}
+
+/* Text column. */
+.fd-comment__main {
+  display: flex; /* Stack meta over body. */
+  flex-direction: column; /* Vertical. */
+  gap: 2px; /* Tight: one unit. */
+  min-width: 0; /* Allow wrapping of long words. */
+}
+
+/* Name + age on one line. */
+.fd-comment__meta {
+  display: flex; /* One row. */
+  align-items: baseline; /* Text baselines line up across sizes. */
+  gap: 8px; /* Separation. */
+}
+
+/* Commenter name link. */
+.fd-comment__name {
+  font-size: var(--step-small); /* Comment scale. */
+  font-weight: 600; /* Name leads the line. */
+  color: var(--ink); /* Primary ink, not link blue. */
+  text-decoration: none; /* Underline on hover only. */
+}
+
+/* Link cue on hover/focus. */
+.fd-comment__name:hover,
+.fd-comment__name:focus-visible {
+  text-decoration: underline; /* Standard link affordance. */
+}
+
+/* Comment text. */
+.fd-comment__body {
+  font-size: var(--step-small); /* Comment scale. */
+  line-height: 1.55; /* Readable. */
+  color: var(--ink-2); /* Secondary ink like post bodies. */
+  white-space: pre-wrap; /* Keeps the author's line breaks. */
+  overflow-wrap: anywhere; /* Long URLs wrap instead of overflowing. */
+}
+
+/* Reply box: textarea grows, button stays its size. */
+.fd-comments__form {
+  display: flex; /* One row. */
+  align-items: flex-end; /* Button sits at the textarea's bottom edge as it grows. */
+  gap: 10px; /* Separation. */
+}
+
+/* Textarea takes the remaining width. */
+.fd-comments__form .fd-textarea {
+  flex: 1 1 auto; /* Fill the row. */
+  min-width: 0; /* Allow shrinking on narrow screens. */
+}
+
+/* ---- Responsive ---------------------------------------------------------- */
+
+/* Wave 2: remapped from 720/560 to the shared 768/480 breakpoints in index.css. */
+
+/* Phones: touch-sized controls and wrapping rows. */
+@media (max-width: 767.98px) {
+  /* W3 touch target floor on the action row (Comments toggle and the static counts share the layout). */
+  .fd-act {
+    min-height: var(--tap);
+    min-width: var(--tap);
+    justify-content: center;
+  }
+
+  /* Title and subtitle stack instead of squeezing onto one baseline. */
+  .fd-head {
+    flex-wrap: wrap;
+    gap: 4px 16px;
+  }
+
+  /* A long hint or error pushes the Post button onto its own line rather than crushing it. */
+  .fd-composer__foot {
+    flex-wrap: wrap;
+  }
+
+  /* The type select takes the full row; a 220px cap leaves an odd gap on a phone. */
+  .fd-composer__type {
+    max-width: none;
+  }
+}
+
+/* Small phones. */
+@media (max-width: 479.98px) {
+  /* One step down from 1.75rem so "Your feed" and its label fit the narrow column. */
+  .fd-title {
+    font-size: 1.5rem;
+  }
+
+  /* Name, time and Delete may not fit one row at 360–390px; let them wrap. */
+  .fd-post__head {
+    flex-wrap: wrap;
+  }
+
+  /* Keeps the timestamp hugging the right edge on whichever line it lands. */
+  .fd-post__when {
+    margin-left: auto;
+  }
+
+  /* Delete drops to its own line, right-aligned, so it never crowds the author's name. */
+  .fd-post__delete {
+    margin-left: auto;
+  }
+
+  /* Reply box stacks: a 2-row textarea beside a button leaves ~200px to type in. */
+  .fd-comments__form {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}

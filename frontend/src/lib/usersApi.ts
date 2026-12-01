@@ -9,79 +9,25 @@
  *   those two files — every symbol below is copied from there by name and
  *   shape, so the ported pages only change their import path.
  *
- * WHAT IS DELIBERATELY MISSING VS. THE DONOR TRANSPORT
- *   The donor retried a 401 once after a single-flight refresh. That retry has
- *   to share the refresh promise with AuthProvider's mount-time refresh, or two
- *   concurrent refreshes race the single-use cookie and log the user out — so
- *   it belongs in ./api.ts, not in a second copy here. Until then a request
- *   made after the 15-minute access token expires fails with 401 and the page
- *   shows that error; a reload restores the session.
- *   ponytail: dedupe request() into ./api.ts (and add the 401 retry there)
- *   when the auth parcel exports a generic sender.
+ * TRANSPORT
+ *   Every call goes through ./api.ts's apiRequest(): bearer token, credentials,
+ *   ApiError/NetworkError mapping, and the single-flight 401 refresh + one
+ *   retry shared with AuthProvider (two independent refreshers would race the
+ *   single-use refresh cookie and log the user out). The get/post/patch/del
+ *   helpers below only keep the donor's call shapes for the ported features.
  */
-// Reused, not redefined: pages branch on `instanceof ApiError`, which only
-// works if there is exactly one class.
-import { ApiError, NetworkError, getAccessToken } from "./api";
+// The one request core for the whole app (peer 1, lib/api.ts).
+import { apiRequest } from "./api";
 // Enum unions the profile shape shares with the signed-in user type.
 import type { AuthProvider, VerificationStatus } from "./types";
 
-/** Same base as ./api.ts: empty in dev (Vite proxies /api), set on Vercel if split. */
-const API_BASE: string = import.meta.env.VITE_API_BASE_URL ?? "";
-
-/** The verbs this module speaks; one sender serves all four. */
+/** The verbs this module speaks. */
 type Method = "GET" | "POST" | "PATCH" | "DELETE";
 
-/**
- * One fetch with the same contract as ./api.ts's post(): refresh cookie sent,
- * bearer token from memory, failures mapped to ApiError / NetworkError, and a
- * body-less success (201/204) resolving to null.
- */
-async function request(method: Method, path: string, body?: unknown): Promise<unknown> {
-  // Read per call: the token changes on login, refresh and logout.
-  const token = getAccessToken();
-  // Assigned in the try; declared outside so the error mapping below can read it.
-  let response: Response;
-  try {
-    // credentials: "include" so the HTTP-only refresh cookie rides along,
-    // matching every other call in the app.
-    response = await fetch(`${API_BASE}${path}`, {
-      method,
-      credentials: "include",
-      headers: {
-        // Content-Type only with a body, so GET/DELETE stay simple requests.
-        ...(body !== undefined ? { "Content-Type": "application/json" } : {}),
-        // No header at all when signed out: GET /api/users/:id is public.
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      },
-      // undefined (not "null") when there is nothing to send.
-      body: body !== undefined ? JSON.stringify(body) : undefined,
-    });
-  } catch {
-    // fetch only rejects when no HTTP response arrived at all.
-    throw new NetworkError(`${path} could not be reached`);
-  }
-  // Any non-2xx is an answer from the server: surface its message.
-  if (!response.ok) {
-    // Fallback wording when the body is not the backend's { message } JSON.
-    let message = `Request failed with ${response.status}`;
-    try {
-      // errorHandler.js always answers { message }.
-      const payload = (await response.json()) as { message?: string };
-      // Prefer the server's human sentence.
-      if (payload?.message) message = payload.message;
-    } catch {
-      /* non-JSON error body: keep the status line */
-    }
-    // Status preserved for callers that branch on it (e.g. 404 vs 400).
-    throw new ApiError(response.status, message);
-  }
-  try {
-    // Most successes carry JSON.
-    return await response.json();
-  } catch {
-    // 201/204 with no body (follow, unfollow, logout).
-    return null;
-  }
+/** One line on purpose: all transport behaviour lives in apiRequest. */
+function request(method: Method, path: string, body?: unknown): Promise<unknown> {
+  // Delegation keeps the 401 retry in exactly one place.
+  return apiRequest(method, path, body);
 }
 
 /** GET with an optional query; undefined/"" values are left out of the URL. */
@@ -138,6 +84,34 @@ export function fetchProfile(userId: string) {
   return get(path) as Promise<ProfileResponse>;
 }
 
+/**
+ * GET /api/users/search — people by name substring, location, provider flag.
+ * Auth required server-side (anti-enumeration), so this only runs on guarded
+ * pages. Matching is literal: % and _ in `q` are not wildcards.
+ */
+export function searchPeople(options: {
+  q?: string;
+  location?: string;
+  providersOnly?: boolean;
+  page?: number;
+  size?: number;
+}) {
+  // Same parameter mapping as the donor's searchPeople, minus `skill` (not
+  // searchable yet; the server would answer 400).
+  return get("/api/users/search", {
+    // Trimmed client-side too, so "  " is sent as no filter at all.
+    q: options.q?.trim(),
+    // Same trimming for location.
+    location: options.location?.trim(),
+    // Omitted entirely when false, so "any" is the absence of the filter.
+    provider: options.providersOnly ? true : undefined,
+    // 0-based, like the server.
+    page: options.page ?? 0,
+    // The server clamps to 50; 20 is its default.
+    size: options.size ?? 20,
+  }) as Promise<PageResponse<UserSummary>>;
+}
+
 /** Follow. Idempotent: 201 the first time, 200 after; neither has a body. */
 export async function followUser(userId: string): Promise<void> {
   // Body-less POST; the page updates optimistically.
@@ -163,6 +137,22 @@ export type PageResponse<T> = {
   totalElements: number;
   totalPages: number;
   hasNext: boolean;
+};
+
+/** One person card in search results (the server's UserSummary). */
+export type UserSummary = {
+  id: string;
+  username: string;
+  fullName: string;
+  headline: string | null;
+  avatarUrl: string | null;
+  location: string | null;
+  isProvider: boolean;
+  /** NUMERIC(3,2) arrives as a JSON number; null until the first review. */
+  ratingAvg: number | null;
+  ratingCount: number;
+  /** null for an anonymous viewer (search is auth-only, so in practice a boolean). */
+  followedByViewer: boolean | null;
 };
 
 /** Values the experience timeline can show. */

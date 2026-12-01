@@ -311,6 +311,19 @@ CREATE TABLE post_like (
 The composite PK on `post_like` makes double-liking **impossible** rather than
 merely guarded against — no read-check-write, no race.
 
+**[ADDED 2026-12-01, migration `0020_feed.js`]**
+- **Counters are kept by triggers.** `trg_post_like_count` runs `AFTER INSERT OR DELETE ON post_like`. `trg_comment_count` runs `AFTER INSERT OR UPDATE OF deleted_at OR DELETE ON comment` and counts *live* comments only, so a soft delete decrements. Decrements are floored with `GREATEST(…, 0)`. COUNT on read was rejected because a 20-post feed page would run two correlated aggregates per post on every render.
+- **Visibility is one predicate.** It lives in `VISIBLE_TO_VIEWER` in `postRepository.pg.js`:
+  - the author always sees their own posts
+  - `PUBLIC` is visible to anyone
+  - `FOLLOWERS` is visible to followers only
+  - `PRIVATE` is visible to the author only
+  - deleted posts and `DELETED` authors are never visible
+
+  The feed is that predicate AND "author is self or followed". Every by-id path (read, like, comment, delete) also goes through it and answers 404, not 403, for an invisible post.
+- **The feed uses keyset paging** on `(published_at DESC, id DESC)`, served by `ix_post_author`. The cursor carries `published_at` at microsecond precision, because a millisecond JS `Date` would skip rows that share a millisecond.
+- **Dropped from `1on1_sb`, per this doc:** `payload`, `moderation_status`, `repost_count`, `bookmark_count`, `version`, `comment_like`, `bookmark` and `poll_*`.
+
 **Denormalised counters** (`like_count`, `follower_count`, `rating_avg`) are
 kept from `1on1_sb` because recomputing them per feed render is far worse. They
 are a real consistency risk: they must be maintained in the *same transaction*

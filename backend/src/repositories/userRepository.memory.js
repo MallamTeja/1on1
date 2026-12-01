@@ -256,3 +256,16 @@ if (process.env.NODE_ENV === 'production') {
       'so ./userRepository.pg.js is loaded instead.'
   );
 }
+
+/**
+ * Every stored user, detached. Added 2026-12-01 by peer 2 (wave 2, granted by
+ * the orch) for ONE caller: profileRepository.memory.js's search double, which
+ * needs to scan all accounts the way pg scans app_user and has no other way to
+ * reach these private Maps. Deliberately NOT on the userRepository.js facade or
+ * the pg store — production search is SQL in profileRepository.pg.js, so a
+ * facade-level "list every user" would be an unbounded query nothing should call.
+ */
+export async function listUsers() {
+  // Copies, never the live records — same reason every finder above detaches.
+  return [...usersById.values()].map(detach);
+}

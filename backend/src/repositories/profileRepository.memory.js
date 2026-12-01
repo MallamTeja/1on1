@@ -24,6 +24,10 @@
 // The facade, not the memory file directly, so this double never reaches past
 // the seam into another module's private state.
 import { findById } from './userRepository.js';
+// Direct import of the memory user double for search's full scan. Safe because
+// this file is only ever loaded alongside it (both keyed off USER_REPOSITORY),
+// and listUsers is deliberately not on the facade (see its comment).
+import { listUsers } from './userRepository.memory.js';
 
 /** userId -> { headline, bio, ... } edits layered over the stored user. */
 const overlayById = new Map();
@@ -111,6 +115,55 @@ export async function unfollow(followerId, followingId) {
 export async function isFollowing(followerId, followingId) {
   // Direct membership test; O(1).
   return edges.has(edgeKey(followerId, followingId));
+}
+
+/**
+ * Search double: same filters, order and UserSummary shape as
+ * profileRepository.pg.js's searchUsers. Substring matching via includes() on
+ * lowercased text is ILIKE '%x%' with the metacharacters already escaped — no
+ * pattern language exists here, so "%" is literal for free.
+ */
+export async function searchUsers({ q, location, provider, viewerId = null, page, size }) {
+  // Every account, built through findProfile so overlay edits and counters apply.
+  const profiles = await Promise.all((await listUsers()).map((user) => findProfile(user.id)));
+  // Lowercased needles once, not per row.
+  const needleName = q?.toLowerCase();
+  // Same for location.
+  const needleLoc = location?.toLowerCase();
+  // The memory store has no account_status, so every account counts as ACTIVE.
+  const matches = profiles.filter((p) =>
+    // Name filter only when q was given.
+    (!needleName || p.fullName.toLowerCase().includes(needleName)) &&
+    // A null location can never match a location filter (as in SQL).
+    (!needleLoc || (p.location ?? '').toLowerCase().includes(needleLoc)) &&
+    // providers-only narrows; absent/false means anyone.
+    (!provider || p.isProvider)
+  );
+  // follower_count DESC, full_name ASC, id ASC — pg's ORDER BY, so paging
+  // behaves identically. (Plain < compare, not localeCompare: close enough to
+  // the C-ish collation for test data, and deterministic.)
+  matches.sort((a, b) =>
+    b.followerCount - a.followerCount ||
+    (a.fullName < b.fullName ? -1 : a.fullName > b.fullName ? 1 : 0) ||
+    (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
+  );
+  // The requested window; slice past the end is simply empty.
+  const slice = matches.slice(page * size, page * size + size);
+  // Project to UserSummary, with followedByViewer null when anonymous.
+  const content = await Promise.all(slice.map(async (p) => ({
+    id: p.id,
+    username: p.username,
+    fullName: p.fullName,
+    headline: p.headline,
+    avatarUrl: p.avatarUrl,
+    location: p.location,
+    isProvider: p.isProvider,
+    ratingAvg: p.ratingAvg,
+    ratingCount: p.ratingCount,
+    followedByViewer: viewerId ? await isFollowing(viewerId, p.id) : null,
+  })));
+  // Total is the full match count, independent of the window.
+  return { content, totalElements: matches.length };
 }
 
 // The same refusal as userRepository.memory.js: a heap store in production

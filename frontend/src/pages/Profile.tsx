@@ -142,10 +142,8 @@ function ProfileView({ targetId }: { targetId: string }) {
               {error || "The requested user profile does not exist or has been removed."}
             </p>
             <div style={{ marginTop: 24 }}>
-              {/* The donor linked to /search, which has no route until the
-                  Feed/Search wave; the dashboard is the nearest real page. */}
-              <Link to="/dashboard" className="ui-btn ui-btn--sm">
-                Back to dashboard
+              <Link to="/search" className="ui-btn ui-btn--sm">
+                Discover People
               </Link>
             </div>
           </div>

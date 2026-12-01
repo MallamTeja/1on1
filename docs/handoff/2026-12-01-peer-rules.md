@@ -54,6 +54,34 @@ Port the `1on1_sb` product into `1on1` in **user-flow order**:
 | `CLAUDE.md`, memory, this file, `docs/handoff/` (except your own report) | orchestrator |
 | `pnpm-lock.yaml` | ask the orch first — single writer at a time |
 
+## Wave 2 (assigned 2026-12-01 ~19:50) — ownership additions
+Wave 1 is committed and pushed (`f2b20f1..db404e1`) and deployed to Lightsail
+(migrations 0001/0002/0010 applied, `USER_REPOSITORY=pg`, password rotated).
+
+| Path | Owner |
+|---|---|
+| `package.json` (root), `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `.npmrc`, `.nvmrc`, `frontend/package.json`, `backend/package.json`, `frontend/vite.config.*`, `frontend/tsconfig*.json`, `frontend/eslint.config.*` | peer 1 (c7) — dependency upgrade |
+| Compat fixes the upgrade forces in files peer 1 already owns | peer 1 (c7) |
+| Compat fixes in **peer 2's** files | peer 2 (9c), on request routed through the orch |
+| `frontend/src/pages/Search.tsx`, `search.css`, `frontend/src/features/search/**` (new) | peer 2 (9c) |
+| `backend/src/routes/users.js` search endpoint, `backend/migrations/0011_*`–`0019_*` | peer 2 (9c) |
+| `backend/tests/search*.test.js` (new) | peer 2 (9c) |
+| `backend/src/repositories/userRepository.memory.js` — **wave 2 only, append-only**: one `listUsers()` export; peer 1 does not edit this file this wave | peer 2 (9c) |
+| Decision: `GET /api/users/search` **requires auth** (deliberate override of `1on1_sb`, which was public — blocks anonymous user enumeration) | — |
+
+### Wave 3 — peer 2 (9c): Feed
+| Path | Owner |
+|---|---|
+| `frontend/src/pages/Feed.tsx`, `feed.css`, `frontend/src/features/feed/**`, `frontend/src/lib/feedApi.ts` (new) | peer 2 (9c) |
+| `backend/src/routes/feed.js`, `posts.js` (new), `backend/src/repositories/postRepository*.js` (new) | peer 2 (9c) |
+| `backend/migrations/0020_*`–`0029_*`, `backend/tests/feed*.test.js`, `posts*.test.js` (new) | peer 2 (9c) |
+
+Upgrade targets (verified on the public registries 2026-12-01): Node **26 LTS**
+(26.14.0), PostgreSQL **19** (box upgrade is a prod step — runbook only), pnpm
+12.25.1, express 5.3.0, react/react-dom 19.3.1, react-router-dom 7.18.7, vite
+8.4.0, @vitejs/plugin-react 6.3.0, typescript 7.0.2, eslint 10.16.0,
+typescript-eslint 8.74.0, pg 8.23.1, jose 6.2.19, @types/node 26.
+
 ## Cross-peer contracts (decided by the orch)
 - **OAuth route wiring:** peer 1 builds `OAuthCallback.tsx` and `RequireAuth.tsx`;
   peer 2 adds them to `App.tsx` as `/oauth2/callback` (public) and as the guard

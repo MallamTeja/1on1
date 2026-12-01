@@ -79,9 +79,13 @@ findings that were not in the audit brief top the list.
 **OBSERVED.** `scripts/setup-lightsail-server.sh` contained, at lines 58 and 70:
 
 ```
-CREATE USER oneonone_app WITH ENCRYPTED PASSWORD 'OneOnOneSecureProd2026!'
-echo "Database: postgresql://oneonone_app:OneOnOneSecureProd2026!@localhost:5432/oneonone_prod"
+CREATE USER oneonone_app WITH ENCRYPTED PASSWORD '<REDACTED — literal password>'
+echo "Database: postgresql://oneonone_app:<REDACTED>@localhost:5432/oneonone_prod"
 ```
+
+*(Redacted 2026-12-01. The literal is still in public commit `ba393d3`; it was
+rotated on the box the same day and verified rejected. Rotation, not
+redaction, is what neutralised it.)*
 
 - Committed in **`ba393d3`** (`git log -S` confirms).
 - The repository is **public** — `https://api.github.com/repos/MallamTeja/1on1`

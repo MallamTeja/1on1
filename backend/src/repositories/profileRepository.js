@@ -50,3 +50,8 @@ export const unfollow = implementation.unfollow;
 
 /** isFollowing(followerId, followingId) -> boolean. Drives followedByViewer. */
 export const isFollowing = implementation.isFollowing;
+
+/** searchUsers({ q, location, provider, viewerId, page, size }) ->
+ *  { content: UserSummary[], totalElements }. Filters are pre-validated and
+ *  page/size pre-capped by routes/users.js; matching is literal substring. */
+export const searchUsers = implementation.searchUsers;

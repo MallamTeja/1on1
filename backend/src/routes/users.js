@@ -3,6 +3,7 @@
  * backend/src/routes/users.js — profiles and the follow graph
  * =============================================================================
  *
+ *   GET    /api/users/search        find people (paged)      auth required
  *   GET    /api/users/me            own profile              auth required
  *   PATCH  /api/users/me            edit own profile         auth required
  *   GET    /api/users/:id           anyone's profile         auth optional
@@ -196,6 +197,86 @@ usersRouter.patch(
     if (!profile) throw userNotFound();
     // Same shape as GET /me so the form can hand it straight to onSaved.
     res.json(toProfileResponse(profile, req.user.id, null));
+  })
+);
+
+/* --------------------------------------------------------- GET /search */
+
+/** Largest page a client may ask for; bigger requests are clamped, not refused,
+ *  so a client that asks for "a lot" still gets an answer. */
+const SEARCH_MAX_SIZE = 50;
+/** The donor's default page size. */
+const SEARCH_DEFAULT_SIZE = 20;
+/** Deepest page allowed. OFFSET cost grows with depth; nobody pages 500 deep
+ *  through people search, and a scraper walking the directory should stop here. */
+const SEARCH_MAX_PAGE = 500;
+
+/** Optional single-string query param: trimmed, length-capped, or undefined. */
+function queryText(req, key, max) {
+  // Express may hand back an array for ?q=a&q=b; refuse rather than guess.
+  const raw = req.query[key];
+  // Absent: no filter.
+  if (raw === undefined) return undefined;
+  // Non-string (array/object from a repeated or bracketed param).
+  if (typeof raw !== 'string') throw badRequest(`${key} must be a single value.`);
+  // Trimmed so "  " means "no filter".
+  const trimmed = raw.trim();
+  // Bounded input: a megabyte-long pattern is a cheap DoS on ILIKE.
+  if (trimmed.length > max) throw badRequest(`${key} must be at most ${max} characters.`);
+  // Empty after trim behaves like absent.
+  return trimmed || undefined;
+}
+
+/** Optional non-negative integer query param with a default. */
+function queryInt(req, key, fallback) {
+  // Raw value; absent means default.
+  const raw = req.query[key];
+  // Default when not sent.
+  if (raw === undefined || raw === '') return fallback;
+  // Digits only: rejects "-1", "1.5", "1e3", " 2" — Number() would accept some.
+  if (typeof raw !== 'string' || !/^\d{1,6}$/.test(raw)) throw badRequest(`${key} must be a non-negative integer.`);
+  // Safe: at most six digits.
+  return Number(raw);
+}
+
+/**
+ * Find people by name (substring), location and "offers sessions".
+ *
+ * AUTH REQUIRED — a deliberate difference from 1on1_sb, where search was
+ * public. A public, pageable list of every account is an enumeration endpoint
+ * for scrapers; the orch confirmed requiring a session (2026-12-01). A single
+ * profile stays publicly readable via GET /:id.
+ */
+usersRouter.get(
+  '/search',
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    // Name fragment; 100 is generous for a person's name search.
+    const q = queryText(req, 'q', 100);
+    // 120 = app_user.location VARCHAR(120).
+    const location = queryText(req, 'location', 120);
+    // Skills have no tables yet (rich profile is its own later parcel).
+    // Refusing beats returning an empty page that reads as "nobody knows React".
+    if (queryText(req, 'skill', 80)) throw badRequest('Skill search is not available yet.');
+    // Only the literal strings "true"/"false" are accepted.
+    const providerRaw = queryText(req, 'provider', 5);
+    // Anything else is a client bug worth surfacing.
+    if (providerRaw !== undefined && providerRaw !== 'true' && providerRaw !== 'false') {
+      throw badRequest('provider must be true or false.');
+    }
+    // 0-based page, as in the donor's Spring Pageable.
+    const page = queryInt(req, 'page', 0);
+    // Bounded depth; see SEARCH_MAX_PAGE.
+    if (page > SEARCH_MAX_PAGE) throw badRequest(`page must be at most ${SEARCH_MAX_PAGE}.`);
+    // Clamp into [1, 50]: size=0 would divide by zero in totalPages below.
+    const size = Math.min(SEARCH_MAX_SIZE, Math.max(1, queryInt(req, 'size', SEARCH_DEFAULT_SIZE)));
+    // The store does the matching; the viewer id drives followedByViewer.
+    const { content, totalElements } = await profiles.searchUsers({
+      q, location, provider: providerRaw === 'true', viewerId: req.user.id, page, size,
+    });
+    // The donor's PageResponse envelope, which the Search page reads.
+    const totalPages = Math.ceil(totalElements / size);
+    res.json({ content, page, size, totalElements, totalPages, hasNext: page + 1 < totalPages });
   })
 );
 

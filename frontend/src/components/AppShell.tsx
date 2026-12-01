@@ -53,12 +53,10 @@ type NavEntry = {
 
 const NAV: NavEntry[] = [
   { icon: IconHome, label: "Home", to: "/dashboard" },
-  // No `to` yet: /feed arrives with the Feed/Search wave. Without a route a
-  // link would hit App.tsx's catch-all and bounce to the landing page.
-  { icon: IconCompass, label: "Feed" },
-  // dupOfSearch: the top-bar search will submit to /search. No `to` until the
-  // Feed/Search wave ports that page.
-  { icon: IconSearch, label: "Discover", dupOfSearch: true },
+  // Live since wave 3 (Feed).
+  { icon: IconCompass, label: "Feed", to: "/feed" },
+  // dupOfSearch: the top-bar search submits to this same /search route.
+  { icon: IconSearch, label: "Discover", to: "/search", dupOfSearch: true },
   // No `to` until the Offerings/Sessions/Bookings wave ports SessionsPage.
   { icon: IconCalendar, label: "Sessions" },
   // No `to` on purpose: the backend has no direct-messages endpoint, so this
@@ -143,9 +141,6 @@ export function AppShell({
             type="search"
             placeholder="Search people, skills, companies, availability"
             autoComplete="off"
-            // Disabled until the Feed/Search wave ports /search; submitting
-            // now would hit the catch-all route and dump the user on "/".
-            disabled
             value={query}
             onChange={(event) => setQuery(event.target.value)}
           />

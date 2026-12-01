@@ -1,0 +1,423 @@
+/* ==========================================================================
+   Discover / people search content column. Namespaced .dc-. Renders inside
+   AppShell's middle grid column — see components/appShell.css.
+   ========================================================================== */
+
+.dc-main {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.dc-head {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-bottom: 4px;
+}
+
+.dc-title {
+  font-size: 1.75rem;
+}
+
+/* The subtitle echoes the user's query; one long unbroken word must wrap
+   rather than push the page sideways at 360px. */
+.dc-head__sub {
+  overflow-wrap: anywhere;
+}
+
+/* ---- Quick searches -------------------------------------------------- */
+
+.dc-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.dc-qchip {
+  padding: 6px 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  font-size: var(--step-small);
+  color: var(--ink-2);
+  cursor: pointer;
+  transition: border-color 130ms ease, background 130ms ease, color 130ms ease;
+}
+
+/* Hover only where a pointer can hover: on touch, a tapped chip would keep
+   the hover tint until the next tap and look selected when it isn't. */
+@media (hover: hover) {
+  .dc-qchip:hover {
+    border-color: var(--spruce);
+    background: var(--spruce-tint);
+    color: var(--spruce);
+  }
+}
+
+/* Touch has no hover, so the press itself gives the feedback that the tap registered. */
+.dc-qchip:active {
+  /* Tint only: the brand colour without a layout-shifting change. */
+  background: var(--spruce-tint);
+}
+
+/* The chip behind the current results (aria-pressed in Search.tsx). Same
+   spruce family as hover so it reads as "chosen", not as a new colour. */
+.dc-qchip[aria-pressed="true"] {
+  /* Spruce edge marks the selection without a heavier weight that would reflow the row. */
+  border-color: var(--spruce);
+  /* Tinted fill separates it from the white unselected chips. */
+  background: var(--spruce-tint);
+  /* Deep spruce keeps the label's contrast high on the tint. */
+  color: var(--spruce-deep);
+}
+
+/* ---- Filters ------------------------------------------------------------ */
+
+.dc-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 14px;
+  padding: 16px 18px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface);
+}
+
+.dc-filter {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  flex: 1 1 180px;
+  min-width: 160px;
+}
+
+.dc-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 4px;
+  font-size: var(--step-small);
+  font-weight: 500;
+  color: var(--ink-2);
+  cursor: pointer;
+}
+
+.dc-toggle input {
+  width: 17px;
+  height: 17px;
+  accent-color: var(--spruce);
+}
+
+.dc-filters__submit {
+  flex: 0 0 auto;
+}
+
+/* Two classes so this outranks .ui-btn--sm (34px) regardless of stylesheet
+   order: the button now matches the 48px inputs beside it instead of sitting
+   short against their baseline. */
+.dc-filters .dc-filters__submit {
+  min-height: 48px;
+}
+
+/* The phone-only disclosure for the filters. Hidden from 768 up, where the
+   form is always on screen and the button would toggle nothing. */
+.dc-filters-toggle {
+  display: none;
+}
+
+/* ---- Result count / live status -------------------------------------- */
+
+/* The count line above the grid. Pulled up a little so it groups with the
+   results it counts rather than floating between form and grid. */
+.dc-count {
+  margin-bottom: calc(var(--space-1) * -1);
+}
+
+/* ---- Results grid --------------------------------------------------- */
+
+.dc-grid {
+  display: grid;
+  /* min(100%, 240px): a column never demands more than the container, so the grid can't overflow at 360px; one column falls out naturally below ~500px with no media query. */
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr));
+  gap: 14px;
+}
+
+.dc-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface);
+}
+
+.dc-card__head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  /* Anchor for the name link's stretched hit area (.dc-card__name::after). */
+  position: relative;
+}
+
+.dc-avatar {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 42px;
+  height: 42px;
+  border-radius: var(--r-md);
+  background: var(--spruce-tint);
+  color: var(--spruce);
+  font-family: var(--mono);
+  font-size: var(--step-small);
+  font-weight: 600;
+}
+
+.dc-card__who {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.dc-card__name {
+  font-size: var(--step-title);
+  font-weight: 600;
+  letter-spacing: -0.012em;
+  /* Moved from an inline style in Search.tsx: reads as a name in ink, not a blue link. */
+  color: inherit;
+  /* Underline only on hover/focus, below. */
+  text-decoration: none;
+  /* A long single-word name wraps instead of widening the card past a 360px screen. */
+  overflow-wrap: anywhere;
+}
+
+/* Stretched link: the whole avatar-plus-name row becomes the tap area for the
+   one focusable profile link, so a thumb doesn't have to land on a 20px line
+   of text. The avatar link underneath goes to the same profile. */
+.dc-card__name::after {
+  /* Generated box exists only to catch taps. */
+  content: "";
+  /* Fills .dc-card__head, the nearest positioned ancestor. */
+  position: absolute;
+  /* Edge to edge of the head row. */
+  inset: 0;
+}
+
+/* Link affordance appears when it matters. */
+.dc-card__name:hover,
+.dc-card__name:focus-visible {
+  text-decoration: underline;
+}
+
+/* The avatar is a <Link>; moved from an inline style so CSS owns presentation. */
+a.dc-avatar {
+  text-decoration: none;
+}
+
+.dc-card__role {
+  font-size: var(--step-small);
+  color: var(--ink-3);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dc-card__meta {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: var(--step-small);
+  color: var(--ink-2);
+  /* Location is free text from the profile; an unbroken string must wrap, not overflow the card. */
+  overflow-wrap: anywhere;
+}
+
+.dc-card__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: auto;
+}
+
+/* A follow that failed and rolled back. Sits under the foot rather than in it
+   so a long server message cannot squeeze the button. */
+.dc-card__error {
+  margin: 8px 0 0;
+  font-size: var(--step-small);
+  line-height: 1.45;
+  color: var(--brick);
+}
+
+/* ---- Empty / loading states -------------------------------------------- */
+
+.dc-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 28px;
+  border: 1px dashed var(--line);
+  border-radius: var(--r-md);
+}
+
+.dc-empty__title {
+  font-size: var(--step-title);
+  font-weight: 700;
+}
+
+.dc-empty__body {
+  max-width: 46ch;
+  font-size: var(--step-small);
+  line-height: 1.6;
+  color: var(--ink-3);
+}
+
+.dc-skeleton {
+  display: grid;
+  /* Same overflow-proof track as .dc-grid, so the placeholder matches the real layout at every width. */
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr));
+  gap: 14px;
+}
+
+.dc-skeleton__card {
+  height: 148px;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--r-md);
+  background: linear-gradient(
+    100deg,
+    var(--surface) 40%,
+    var(--surface-2) 55%,
+    var(--surface) 70%
+  );
+  background-size: 220% 100%;
+  animation: dc-shimmer 1.4s ease-in-out infinite;
+}
+
+@keyframes dc-shimmer {
+  0% {
+    background-position: 120% 0;
+  }
+  100% {
+    background-position: -20% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dc-skeleton__card {
+    animation: none;
+  }
+}
+
+/* ---- Responsive ---------------------------------------------------------- */
+
+/* Wave 2: remapped from 720/560 to the shared 768/480 breakpoints in index.css. The results grid needs no rule here any more (see .dc-grid). */
+
+/* Phones: touch-sized controls, a one-row chip rail, and filters behind a
+   toggle. Measured at 390x844 before this pass: four wrapped chip rows plus
+   the open form pushed the first result down to the fold. */
+@media (max-width: 767.98px) {
+  /* One swipeable row instead of four wrapped ones. The scroll stays inside
+     this strip, so the page itself never scrolls sideways. */
+  .dc-chips {
+    /* Keeps every chip on the one row the rail scrolls. */
+    flex-wrap: nowrap;
+    /* The strip scrolls; the page does not. */
+    overflow-x: auto;
+    /* Overflowing on x forces y to clip too; hide it so it can't scroll vertically. */
+    overflow-y: hidden;
+    /* A flick settles on a chip's edge instead of halfway through a label. */
+    scroll-snap-type: x proximity;
+    /* The fade below already signals "more this way"; a scrollbar would only add a grey line. */
+    scrollbar-width: none;
+    /* Room for each chip's 2px focus ring + 2px offset, which the scroll box would otherwise clip; the right side also lets the last chip scroll clear of the fade. */
+    padding: var(--space-1) var(--space-8) var(--space-1) var(--space-1);
+    /* Cancels that padding on the outside, so the chips still line up with the title above. */
+    margin: calc(var(--space-1) * -1) 0 calc(var(--space-1) * -1) calc(var(--space-1) * -1);
+    /* Fades the right edge: shows the row continues past the screen. */
+    mask-image: linear-gradient(to right, #000 calc(100% - var(--space-8)), transparent);
+  }
+
+  /* WebKit's scrollbar ignores scrollbar-width; hidden for the same reason as above. */
+  .dc-chips::-webkit-scrollbar {
+    display: none;
+  }
+
+  /* W3 touch target floor; inline-flex so the label centres in the taller chip. */
+  .dc-qchip {
+    min-height: var(--tap);
+    display: inline-flex;
+    align-items: center;
+    /* Chips keep their natural width in the rail instead of squeezing. */
+    flex: 0 0 auto;
+    /* A chip label never breaks across two lines inside the rail. */
+    white-space: nowrap;
+    /* The snap point that scroll-snap-type above lands on. */
+    scroll-snap-align: start;
+  }
+
+  /* The disclosure appears only here. Natural width at the left edge, so it
+     reads as a control, not a full-width call to action. */
+  .dc-filters-toggle {
+    /* Shown at phone width only (hidden by default above). */
+    display: inline-flex;
+    /* .dc-main is a stretching flex column; this keeps the button its own size. */
+    align-self: flex-start;
+  }
+
+  /* Closed by default on a phone: the results matter more than the form. */
+  .dc-filters:not(.dc-filters--open) {
+    display: none;
+  }
+
+  /* Fields stack full-width instead of wrapping into ragged pairs. Moved here
+     from the 480 query: at 480–767 the row wrapped the submit button alone
+     onto a second line. */
+  .dc-filters {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  /* In the row layout `flex: 1 1 180px` sizes width; once the container
+     switches to a column its main axis becomes vertical, and that same
+     basis would size height instead and stretch each field enormously. */
+  .dc-filter {
+    flex: none;
+    min-width: 0;
+  }
+
+  /* The whole label is the hit area for the checkbox. */
+  .dc-toggle {
+    min-height: var(--tap);
+  }
+
+  /* Full-width submit is the easiest thumb target at the end of a stacked form. */
+  .dc-filters__submit {
+    width: 100%;
+  }
+
+  /* 42px grows to the tap floor, so the head row (the stretched name link's
+     hit area) is at least 44px tall. */
+  .dc-avatar {
+    width: var(--tap);
+    height: var(--tap);
+  }
+}
+
+/* Small phones: the title and the form card tighten for the narrow column. */
+@media (max-width: 479.98px) {
+  /* One step down from 1.75rem, matching the Feed and Dashboard titles at this width. */
+  .dc-title {
+    font-size: 1.5rem;
+  }
+
+  /* Tighter card padding to match the 16px phone gutter. */
+  .dc-filters {
+    padding: 14px;
+  }
+}
