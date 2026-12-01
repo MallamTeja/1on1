@@ -23,6 +23,8 @@ import { hashPassword, verifyPassword, DUMMY_HASH } from '../lib/passwords.js';
 import { hashRefreshToken } from '../lib/tokens.js';
 import {
   issueSession,
+  // Refresh path only: spends + reissues the cookie in one store call.
+  rotateSession,
   clearSessionCookie,
   toUserResponse,
   REFRESH_COOKIE,
@@ -140,10 +142,12 @@ authRouter.post(
       throw new HttpError(401, 'Not signed in.');
     }
 
-    // Looks the token up and deletes it in one step; returns null if it was
-    // unknown, already used, or expired.
-    const record = await users.consumeRefreshToken(hashRefreshToken(presented));
-    if (!record) {
+    // Spends the presented token and writes its successor (same family_id) in
+    // ONE store call — one SQL statement under pg — so a crash can never leave
+    // the user holding neither. Null if unknown, already used, expired, or the
+    // account is gone.
+    const body = await rotateSession(res, presented);
+    if (!body) {
       clearSessionCookie(res);
       /**
        * A token that does not resolve is either expired, already rotated, or
@@ -157,15 +161,8 @@ authRouter.post(
       throw new HttpError(401, 'Session expired. Please sign in again.');
     }
 
-    const user = await users.findById(record.userId);
-    if (!user) {
-      // The token was valid but the account is gone (deleted, or — far more
-      // likely right now — the in-memory store was wiped by a nodemon restart).
-      clearSessionCookie(res);
-      throw new HttpError(401, 'Session expired. Please sign in again.');
-    }
-
-    res.json(await issueSession(res, user));
+    // rotateSession already set the successor cookie; send the AuthResponse.
+    res.json(body);
   })
 );
 

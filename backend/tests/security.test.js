@@ -201,11 +201,78 @@ describe('production guard on the in-memory repository', () => {
   test('NODE_ENV=production refuses to boot', async () => {
     // Silently starting with a store that forgets every account on restart is
     // far worse than crashing on startup with a message that names the problem.
-    const result = await startServerExpectingExit({ env: { NODE_ENV: 'production' } });
+    //
+    // USER_REPOSITORY is PINNED here, and that is not belt-and-braces — it is
+    // required. startServerExpectingExit spreads ...process.env and hardcodes
+    // only PORT and JWT_ACCESS_SECRET, so running the suite as
+    // `USER_REPOSITORY=pg pnpm test` would otherwise select the SQL store,
+    // which is supposed to boot in production. This test would then fail with
+    // "the server started in production mode" — a true statement about the
+    // wrong implementation, and a genuinely confusing hour for whoever hits it.
+    const result = await startServerExpectingExit({
+      env: { NODE_ENV: 'production', USER_REPOSITORY: 'memory' },
+    });
 
     assert.equal(result.timedOut, false, 'the server started in production mode');
     assert.notEqual(result.code, 0, 'the process should exit non-zero');
     assert.match(result.output, /in-memory store cannot run in production/);
+  });
+
+  test('the DEFAULT in production is pg, so an unset variable cannot select the double', async () => {
+    /**
+     * The sibling of the test above, and the one that actually pins the
+     * selection rule in userRepository.js. With USER_REPOSITORY unset the
+     * facade must resolve to 'pg' when NODE_ENV=production — so the process
+     * must NOT die with the in-memory message.
+     *
+     * It is allowed to fail for other reasons (there is no DATABASE_URL here),
+     * which is why this asserts on the MESSAGE rather than on the exit code:
+     * the claim being made is "the double was not chosen", nothing more.
+     */
+    const result = await startServerExpectingExit({
+      env: { NODE_ENV: 'production', USER_REPOSITORY: '' },
+    });
+
+    assert.doesNotMatch(
+      result.output,
+      /in-memory store cannot run in production/,
+      'an unset USER_REPOSITORY selected the in-memory store in production'
+    );
+  });
+
+  test('USER_REPOSITORY=pg BOOTS in production — the guard is on the double only', async () => {
+    /**
+     * The other half of the contract, and the one nobody writes: it is not
+     * enough that the double refuses production, the real store must actually
+     * be allowed to run there. Without this test, adding a stray module-scope
+     * throw to the pg repository would break every deploy and no test would
+     * notice until the deploy failed.
+     *
+     * Deliberately NOT gated on a test database. The pg repository has no
+     * import-time DATABASE_URL check — pool.js reads the URL lazily, on the
+     * first query — so booting proves the point with no database anywhere, and
+     * GET /api/health never touches one. That is also a fact worth pinning: a
+     * missing connection string must surface on the first request, not as a
+     * mysterious refusal to start.
+     */
+    const server = await startServer({
+      env: {
+        NODE_ENV: 'production',
+        USER_REPOSITORY: 'pg',
+        // Required in production, and the dev fallback is disabled there.
+        JWT_ACCESS_SECRET: 'test-only-secret-not-used-anywhere-real',
+      },
+    });
+
+    try {
+      // startServer only returns once /api/health has answered, so reaching
+      // here is itself the assertion. Making it explicit anyway, because a bare
+      // try/finally reads like setup rather than like a test.
+      const response = await fetch(`${server.baseUrl}/api/health`);
+      assert.equal(response.status, 200, 'the pg repository refused to boot in production');
+    } finally {
+      await server.stop();
+    }
   });
 
   test('NODE_ENV=production also requires a real JWT secret', async () => {

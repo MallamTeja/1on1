@@ -21,6 +21,9 @@
  *   production tree knows these tests exist.
  */
 import { spawn } from 'node:child_process';
+// Only for the per-run entropy in uniqueEmail(); see the note there for why a
+// counter and a pid stopped being enough once rows started surviving the suite.
+import crypto from 'node:crypto';
 import net from 'node:net';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -196,11 +199,35 @@ export function cookieValue(setCookies, name) {
   return line.split(';')[0].slice(name.length + 1);
 }
 
-/** Unique email per test, so tests never collide in the shared in-memory store. */
+/**
+ * A fresh email per test, unique WITHIN a run and ACROSS runs.
+ *
+ * WHY THIS IS NOT `${label}-${process.pid}-${counter}` ANY MORE
+ *   It was, and that was correct while the store was two Maps that died with
+ *   the server process: within one run, pid plus a counter is unique, and
+ *   across runs nothing survived to collide with.
+ *
+ *   Against PostgreSQL the rows PERSIST, and pids are recycled — aggressively
+ *   on Windows, and on Linux whenever the counter wraps at pid_max. A recycled
+ *   pid reproduces the entire email set byte for byte, so the second run finds
+ *   every address already registered and roughly a dozen tests fail with 409
+ *   where they expected 201. Several of them then dereference a `user` key the
+ *   409 body does not have, so the report is a wall of TypeErrors pointing at
+ *   assertions that are not the problem.
+ *
+ *   32 bits of randomness per process removes the collision instead of making
+ *   it rarer: unlike a timestamp it does not depend on runs being far enough
+ *   apart, and unlike a counter it does not depend on the process being fresh.
+ *
+ * `node --test` gives each test FILE its own process, so RUN_ID differs per
+ * file as well as per run — which is exactly the isolation wanted, since all
+ * files now share one database rather than one store each.
+ */
+const RUN_ID = crypto.randomBytes(4).toString('hex');
 let counter = 0;
 export function uniqueEmail(label = 'user') {
   counter += 1;
-  return `${label}-${process.pid}-${counter}@example.com`;
+  return `${label}-${RUN_ID}-${counter}@example.com`;
 }
 
 /**

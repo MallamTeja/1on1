@@ -1,14 +1,26 @@
 /**
  * =============================================================================
- * backend/src/server.js — the entire backend of the "1on1" app (for now)
+ * backend/src/server.js — HTTP bootstrap for the "1on1" backend
  * =============================================================================
  *
  * WHAT THIS FILE IS
- *   This is the entry point of the Node.js/Express HTTP server. It is the very
- *   first backend file Node executes, and right now it is the ONLY backend file
- *   with logic in it. It builds an Express application, plugs two pieces of
- *   middleware into it, registers a single health-check route, and then opens a
- *   TCP socket so the outside world can talk to it.
+ *   This is the entry point of the Node.js/Express HTTP server — the first
+ *   backend file Node executes. It is a BOOTSTRAP and nothing more: it builds
+ *   an Express application, installs three pieces of middleware (cors, the JSON
+ *   body parser, cookie-parser), registers the health-check route inline,
+ *   mounts the two auth routers, terminates the chain with the 404 + error
+ *   handlers, and opens a TCP socket.
+ *
+ *   It is NOT the only backend file with logic in it, and it has not been since
+ *   the auth pass landed. There are 17 modules under backend/src — config/,
+ *   db/, lib/, middleware/, repositories/, routes/, services/ — and every
+ *   behaviour worth testing lives in one of those, not here. This header
+ *   claimed the opposite ("the ONLY backend file with logic in it", "registers
+ *   a single health-check route") until 2026-09-09; both claims had been false
+ *   for days, which is exactly how a comment stops being documentation and
+ *   starts being misinformation. If you are about to write an `if` in this
+ *   file, it belongs in a router or a middleware instead — that rule is what
+ *   keeps this description true.
  *
  * WHEN IT RUNS / WHAT STARTS IT
  *   From the repo root you run:
@@ -39,19 +51,35 @@
  *   on its own origin and still reach this server. See frontend/vite.config.js.
  *
  * WHAT IT DOES *NOT* DO YET
- *   No real database — user records live in an in-memory Map that is wiped on
- *   every restart, because the AWS database service is still an open decision
- *   in docs/02-technology-stack.md. Everything persistence-related is funnelled
- *   through src/repositories/userRepository.js so that swapping it out is one
- *   file; read the header of that file before doing anything with it.
+ *   No real database *yet* — user records still live in an in-memory Map that
+ *   is wiped on every restart. The reason has changed, so do not re-read the
+ *   old one: the engine is no longer an open question. PostgreSQL was settled
+ *   (docs/decisions/2026-09-08-postgresql-engine-settled-hosting-reopened.md)
+ *   and so was hosting — an AWS Lightsail VPS running Node and Postgres
+ *   co-located (docs/decisions/2026-09-08-hosting-settled-lightsail-vps-and-vercel.md).
+ *   What is missing is only the data layer itself: the pg-backed repository and
+ *   the migrations under backend/migrations/. Everything persistence-related is
+ *   funnelled through src/repositories/ so that swapping it out is one file.
  *   Also missing: structured logging, rate limiting, graceful shutdown.
  *   Full write-up: docs/code/03-backend.md
  *
+ * WHY THAT MATTERS IN PRODUCTION RIGHT NOW — read before deploying
+ *   This process is live on the Lightsail box and serving real traffic through
+ *   https://open1on1.vercel.app, and it is running the IN-MEMORY store. That is
+ *   only possible because NODE_ENV is not "production" there: the memory
+ *   repository throws on import when it is, and config/env.js derives both the
+ *   cookie `Secure` flag and its "secrets must be real" rule from the same
+ *   variable. So one unset variable explains all three symptoms at once.
+ *   Consequence: every deploy silently wipes every registered user, and every
+ *   restart rotates the auto-generated JWT secret and logs everyone out.
+ *   Setting NODE_ENV=production is therefore NOT a safe one-line fix — it will
+ *   refuse to boot until the pg repository, the migrations and the real secrets
+ *   are all in place. See docs/deployment/16-production-hardening-plan.md.
+ *
  * WHAT IT GAINED (auth pass)
- *   Email+password auth and Google sign-in now live in src/routes/*, mounted
- *   below. This file stays a BOOTSTRAP — it wires things together and owns no
- *   business logic of its own. The rule to keep: if you are about to write an
- *   `if` in here, it belongs in a router or a middleware instead.
+ *   Email+password auth and Google sign-in live in src/routes/*, mounted below
+ *   at /api/auth and /api/auth/google. This file stays a BOOTSTRAP — it wires
+ *   things together and owns no business logic of its own.
  * =============================================================================
  */
 
@@ -93,6 +121,8 @@ import cookieParser from 'cookie-parser';
 import { config, describeConfig } from './config/env.js';
 import { authRouter } from './routes/auth.js';
 import { googleAuthRouter } from './routes/googleAuth.js';
+// Profiles and the follow graph (logged-in landing wave, 2026-12-01).
+import { usersRouter } from './routes/users.js';
 import { notFound, errorHandler } from './middleware/errorHandler.js';
 
 // -----------------------------------------------------------------------------
@@ -307,6 +337,12 @@ app.use('/api/auth', authRouter);
 // frontend/src/lib/api.ts returns `${API_BASE}/api/auth/google`. This matches
 // it exactly, so no frontend change is needed to light the button up.
 app.use('/api/auth/google', googleAuthRouter);
+
+// Profiles + follow: GET/PATCH /api/users/me, GET /api/users/:id,
+// POST/DELETE /api/users/:id/follow. A separate prefix from /api/auth because
+// these are resources, not session mechanics; the router applies requireAuth
+// per route since GET /:id must stay readable anonymously.
+app.use('/api/users', usersRouter);
 
 // -----------------------------------------------------------------------------
 // FALLBACKS — must be registered LAST

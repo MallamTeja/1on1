@@ -303,7 +303,7 @@ describe('GET /api/auth/google/callback', () => {
     });
 
     const response = await callback(`code=${code}&state=${state}`, cookieHeader);
-    assert.equal(response.headers.get('location'), 'http://localhost:3000');
+    assert.equal(response.headers.get('location'), 'http://localhost:3000/oauth2/callback');
 
     const cleared = parseSetCookie(response);
     for (const name of ['g_oauth_state', 'g_oauth_verifier']) {
@@ -324,7 +324,7 @@ describe('GET /api/auth/google/callback', () => {
     // Redirects to the frontend ROOT with no token in the URL — the session
     // travels in the HTTP-only cookie, and AuthProvider picks it up on mount.
     assert.equal(response.status, 302);
-    assert.equal(response.headers.get('location'), 'http://localhost:3000');
+    assert.equal(response.headers.get('location'), 'http://localhost:3000/oauth2/callback');
     assert.ok(!response.headers.get('location').includes('token'));
 
     assert.equal(user.email, email);

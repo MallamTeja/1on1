@@ -108,6 +108,49 @@ export async function issueSession(res, user) {
 }
 
 /**
+ * Refresh path: spend the presented token and issue its successor in ONE
+ * repository call (one SQL statement under pg), then answer like issueSession().
+ *
+ * Kept here, not in routes/auth.js, so the cookie flags and the AuthResponse
+ * shape still have exactly one author. Returns null when the presented token
+ * lost (unknown, spent, expired) or its account is gone; the route decides
+ * what a null means for the response.
+ */
+export async function rotateSession(res, presentedToken) {
+  // Successor minted BEFORE the store call: the fused statement needs its hash.
+  const successor = mintRefreshToken();
+  // One call spends the old token and writes the successor (same family_id).
+  const record = await users.rotateRefreshToken(
+    hashRefreshToken(presentedToken),
+    hashRefreshToken(successor),
+    refreshTokenExpiryDate().toISOString()
+  );
+  // Lost the race or a dead token: no successor was written, nothing to send.
+  if (!record) return null;
+
+  // The token is valid but the account may be gone; never sign in a ghost.
+  const user = await users.findById(record.userId);
+  // Caller clears the cookie and answers 401, same as the lost-token case.
+  if (!user) return null;
+
+  // Only now does the browser get the successor, so a failure above never
+  // leaves it holding a cookie the store does not know.
+  res.cookie(REFRESH_COOKIE, successor, refreshCookieOptions());
+
+  // Same body issueSession() returns; the frontend parses one AuthResponse shape.
+  return {
+    // Fresh short-lived access token for the in-memory client copy.
+    accessToken: await signAccessToken(user),
+    // Agreed AuthResponse field; see issueSession() for why it is sent.
+    tokenType: 'Bearer',
+    // Lets the client schedule its next refresh without decoding the JWT.
+    expiresInSeconds: config.accessTokenTtlSeconds,
+    // Allowlisted user fields only, never the raw record.
+    user: toUserResponse(user),
+  };
+}
+
+/**
  * Clear the cookie on the way out.
  *
  * res.clearCookie() works by setting the cookie to an empty value with an

@@ -1,214 +1,165 @@
 /**
  * =============================================================================
- * !!  TEMPORARY IN-MEMORY STORE — MUST NOT REACH PRODUCTION  !!
+ * backend/src/repositories/userRepository.js — which store the app talks to
  * =============================================================================
  *
- *   Every user and every session in this file lives in two plain JavaScript
- *   Maps on the heap. That means:
+ * This file no longer CONTAINS a store. It picks one:
  *
- *     * ALL DATA IS LOST ON RESTART. nodemon restarts on every save, so you
- *       will be logged out and your test account will be gone several times a
- *       minute while developing. That is expected, not a bug.
- *     * IT DOES NOT WORK ON MORE THAN ONE INSTANCE. Two Node processes behind a
- *       load balancer would each have their own separate set of users.
- *     * IT IS NOT BOUNDED. Nothing is ever evicted, so it leaks memory forever.
+ *   ./userRepository.pg.js      real PostgreSQL. What production runs.
+ *   ./userRepository.memory.js  two Maps on the heap. A test double, and the
+ *                               reason `pnpm test` still passes on a fresh
+ *                               clone with no database anywhere.
  *
- *   Deploying this would mean an app where accounts silently vanish. There is a
- *   deliberate guard at the bottom of this file that throws if NODE_ENV is
- *   "production", so it cannot ship by accident.
+ * Everything else in the app keeps importing THIS path and is unaware there is
+ * a choice — routes/auth.js, routes/googleAuth.js and lib/session.js changed
+ * zero lines when PostgreSQL landed. That is the repository seam paying out,
+ * and keeping the selection here rather than in server.js is what preserves it:
+ * a caller that had to know which implementation it was talking to would be a
+ * caller the seam had already failed.
  *
- * WHY IT EXISTS AT ALL — THE POINT OF THIS FILE
- *   The database is genuinely not chosen yet: docs/02-technology-stack.md has
- *   the AWS service (RDS / Aurora / DynamoDB / DocumentDB) as an open TODO, and
- *   that call is not this workstream's to make.
+ * =============================================================================
+ * HOW THE CHOICE IS MADE
+ * =============================================================================
  *
- *   Rather than block auth on a pending infrastructure decision, every
- *   persistence call in the app goes through the function signatures below and
- *   through nothing else. No route, service or middleware constructs a query,
- *   knows a table name, or imports a driver. This is the REPOSITORY PATTERN,
- *   and its whole value is right here: when the DB is picked, you write one new
- *   file exporting these same functions, change the import in
- *   backend/src/server.js, and delete this one. Nothing else in the codebase
- *   changes.
+ *   USER_REPOSITORY=pg       force PostgreSQL
+ *   USER_REPOSITORY=memory   force the in-memory double
+ *   (unset)                  'pg' when NODE_ENV=production, else 'memory'
  *
- *   The signatures are intentionally shaped to be implementable on BOTH a SQL
- *   database and a key-value store: every read is by a single indexed key
- *   (id, email, googleId, token hash), so nothing here assumes joins or
- *   transactions that DynamoDB could not provide.
+ * WHY THE DEFAULT FLIPS ON NODE_ENV RATHER THAN ON "IS DATABASE_URL SET?"
+ *   Presence-of-a-URL sounds more helpful and is a trap. DATABASE_URL is
+ *   inherited wholesale from the shell, and src/config/loadEnv.js also fills it
+ *   in from the repo-root .env — so the moment any developer configures a
+ *   database for anything, every test run on that machine would silently switch
+ *   stores, and the suite would behave differently for them than in CI. An
+ *   environment name is a statement of intent; a connection string is not.
  *
- * THE INTERFACE ANY REAL IMPLEMENTATION MUST PROVIDE
- *   findById(id)                     -> user | null
- *   findByEmail(email)               -> user | null    (email is pre-lowercased)
- *   findByGoogleId(googleId)         -> user | null
- *   createUser(input)                -> user
- *   linkGoogleAccount(id, googleId)  -> user
- *   saveRefreshToken(userId, hash, expiresAt)
- *   consumeRefreshToken(hash)        -> { userId } | null   (SINGLE USE)
- *   revokeRefreshTokensForUser(id)
+ *   The consequence is deliberate and is the safe direction: a production boot
+ *   with no explicit setting loads PostgreSQL, and a production boot that has
+ *   been explicitly told `memory` refuses to start at all (see the guard at the
+ *   bottom of userRepository.memory.js). There is no configuration in which
+ *   production quietly gets a store that forgets its users.
  *
- *   Indexes the real schema will need: unique on email, unique on googleId
- *   (nullable), unique on username, and one on the refresh-token hash with a
- *   TTL/expiry sweep.
+ * =============================================================================
+ * WHY TOP-LEVEL AWAIT, AND WHY IT MUST NOT BE "TIDIED" INTO LAZY LOADING
+ * =============================================================================
+ *   `await import()` at module scope is unusual enough to attract a refactor
+ *   into something that resolves on first use. Do not do it. The in-memory
+ *   double throws AT MODULE SCOPE when NODE_ENV=production, and that throw is
+ *   only useful if it happens while the module graph is still evaluating —
+ *   i.e. before server.js reaches app.listen().
+ *
+ *   With top-level await, the rejected import rejects this module, which fails
+ *   the whole graph: Node prints the error and exits non-zero, and nothing ever
+ *   binds a port. With lazy loading the server would boot happily and die on
+ *   the first person who tried to sign in. tests/security.test.js asserts the
+ *   first behaviour by requiring the process to EXIT rather than time out, so
+ *   a lazy version fails that test — but it would fail it with "the server
+ *   started in production mode", which does not obviously point back here.
+ *
+ *   For the same reason there is no try/catch around the import. Swallowing
+ *   that rejection is precisely the bug the guard exists to prevent.
+ *
+ * WHY EXPLICIT RE-EXPORTS RATHER THAN `export * from`
+ *   `export *` cannot be conditional — the specifier has to be a static string,
+ *   which is the one thing this file needs to vary. Listing the eight bindings
+ *   by hand also documents the interface in the place a reader looks for it,
+ *   and makes an implementation that forgets a function fail loudly at import
+ *   with "does not provide an export named X" rather than at 3am with
+ *   "users.findByGoogleId is not a function".
  * =============================================================================
  */
-import crypto from 'crypto';
-
-/** userId -> user record. */
-const usersById = new Map();
-/** lowercased email -> userId. A stand-in for a unique index on email. */
-const userIdByEmail = new Map();
-/** Google's stable subject id -> userId. Stand-in for a unique index on googleId. */
-const userIdByGoogleId = new Map();
-/** sha256(refresh token) -> { userId, expiresAt }. Never the raw token. */
-const refreshTokensByHash = new Map();
 
 /**
- * Records are cloned on the way out so a caller cannot reach into the store and
- * mutate it by accident — `user.email = 'x'` in a route would otherwise
- * silently corrupt the "database". A real driver gives you a detached row for
- * free; the in-memory version has to do it by hand, and skipping it would let
- * bugs hide here that would not reproduce once a real DB is wired in.
+ * Resolved once, at import. Reading process.env here rather than through
+ * config/env.js is deliberate: env.js is imported by pool.js, and routing this
+ * decision through it would create an import cycle between the config layer and
+ * the data layer for the sake of one string.
  */
-function detach(user) {
-  return user ? { ...user } : null;
-}
-
-export async function findById(id) {
-  return detach(usersById.get(id));
-}
-
-export async function findByEmail(email) {
-  const id = userIdByEmail.get(email);
-  return id ? detach(usersById.get(id)) : null;
-}
-
-export async function findByGoogleId(googleId) {
-  const id = userIdByGoogleId.get(googleId);
-  return id ? detach(usersById.get(id)) : null;
-}
+const selection = process.env.USER_REPOSITORY?.trim().toLowerCase()
+  // The default. See the long note above for why this keys off NODE_ENV and
+  // not off whether a connection string happens to be present.
+  || (process.env.NODE_ENV === 'production' ? 'pg' : 'memory');
 
 /**
- * The frontend's UserResponse type requires a `username`, but the registration
- * form only collects fullName / email / password — so one has to be derived.
- * Local part of the email, stripped to a safe character set, with a numeric
- * suffix on collision.
- *
- * The loop is a placeholder for a real uniqueness strategy: against a real DB
- * this must be an INSERT against a unique index with a retry on violation, not
- * a check-then-write, because between the check and the write another request
- * can take the name. That race cannot happen here (single-threaded, no await
- * inside the loop) which is exactly why it is worth flagging now.
+ * Reject an unrecognised value instead of falling back to something plausible.
+ * A typo like USER_REPOSITORY=postgres silently selecting the in-memory double
+ * is the exact class of failure this whole file exists to make impossible — in
+ * production it would boot fine and lose every account on the next restart.
  */
-function deriveUsername(email) {
-  const base = email.split('@')[0].replace(/[^a-zA-Z0-9._-]/g, '').slice(0, 30) || 'user';
-  let candidate = base;
-  let suffix = 1;
-  while ([...usersById.values()].some((user) => user.username === candidate)) {
-    candidate = `${base}${suffix++}`;
-  }
-  return candidate;
-}
-
-/**
- * @param {object} input
- * @param {string}      input.email        already lowercased by the caller
- * @param {string}      input.fullName
- * @param {string|null} input.passwordHash null for a Google-only account
- * @param {string|null} input.googleId
- * @param {'LOCAL'|'GOOGLE'}  input.authProvider
- * @param {'UNVERIFIED'|'PENDING'|'VERIFIED'|'REJECTED'} input.verificationStatus
- */
-export async function createUser(input) {
-  const user = {
-    id: crypto.randomUUID(),
-    email: input.email,
-    username: deriveUsername(input.email),
-    fullName: input.fullName,
-    /**
-     * NULLABLE ON PURPOSE. A user who only ever signed in with Google has no
-     * password, and that must be representable — the alternative (inventing a
-     * random password) creates an account nobody can ever recover by email.
-     * Every read of this field has to handle null; see routes/auth.js login.
-     */
-    passwordHash: input.passwordHash ?? null,
-    googleId: input.googleId ?? null,
-    /**
-     * Which credential CREATED the account. It stays put when a second method
-     * is linked later, because it is provenance, not a list of what works — a
-     * LOCAL account that links Google can then sign in either way. The frontend
-     * type (AuthProvider in frontend/src/lib/types.ts) only allows one value,
-     * which is why `googleId` above is the real "can they use Google?" test.
-     */
-    authProvider: input.authProvider,
-    verificationStatus: input.verificationStatus ?? 'UNVERIFIED',
-    createdAt: new Date().toISOString(),
-  };
-
-  usersById.set(user.id, user);
-  userIdByEmail.set(user.email, user.id);
-  if (user.googleId) userIdByGoogleId.set(user.googleId, user.id);
-
-  return detach(user);
-}
-
-/** Attach a Google identity to an account that already exists. */
-export async function linkGoogleAccount(userId, googleId, patch = {}) {
-  const user = usersById.get(userId);
-  if (!user) return null;
-
-  user.googleId = googleId;
-  // Google having verified the address is the only email verification this app
-  // currently has, so a link is allowed to upgrade the status — but never to
-  // downgrade one that is already VERIFIED.
-  if (patch.verificationStatus === 'VERIFIED') user.verificationStatus = 'VERIFIED';
-  userIdByGoogleId.set(googleId, userId);
-
-  return detach(user);
-}
-
-export async function saveRefreshToken(userId, tokenHash, expiresAt) {
-  refreshTokensByHash.set(tokenHash, { userId, expiresAt });
-}
-
-/**
- * Look up a refresh token AND invalidate it in the same step — the token is
- * single-use, so reading it must consume it.
- *
- * The delete happens before the expiry check on purpose: an expired token is
- * dead either way, and leaving it in the map would just accumulate garbage.
- *
- * A real implementation must make this ATOMIC (a conditional delete, or
- * `DELETE ... RETURNING` in SQL). If two requests can both read the same token
- * before either deletes it, "single use" is not enforced and a stolen refresh
- * cookie can be replayed alongside the legitimate one — which is the exact
- * attack rotation is meant to stop.
- */
-export async function consumeRefreshToken(tokenHash) {
-  const record = refreshTokensByHash.get(tokenHash);
-  if (!record) return null;
-
-  refreshTokensByHash.delete(tokenHash);
-  if (new Date(record.expiresAt).getTime() < Date.now()) return null;
-
-  return { userId: record.userId };
-}
-
-/** Sign out everywhere: drop every outstanding session for this user. */
-export async function revokeRefreshTokensForUser(userId) {
-  for (const [hash, record] of refreshTokensByHash) {
-    if (record.userId === userId) refreshTokensByHash.delete(hash);
-  }
-}
-
-/**
- * The guard promised in the header. Importing this module in production is a
- * configuration mistake serious enough to refuse to boot over — a silent
- * fallback to a store that forgets every account is far worse than a crash on
- * startup that names the problem.
- */
-if (process.env.NODE_ENV === 'production') {
+if (selection !== 'pg' && selection !== 'memory') {
   throw new Error(
-    'userRepository: the in-memory store cannot run in production. ' +
-      'Implement a real repository against the chosen AWS database and import that instead.'
+    `USER_REPOSITORY must be "pg" or "memory", got "${process.env.USER_REPOSITORY}". ` +
+      'Leave it unset to get "pg" in production and "memory" everywhere else.'
   );
 }
+
+/**
+ * The one dynamic import. Its rejection is intentionally uncaught — see above.
+ *
+ * The ternary keeps both specifiers as string literals, so a bundler or a
+ * static analyser can still see both files are reachable; building the path by
+ * concatenation would hide them and is a common way to break a deploy that
+ * tree-shakes.
+ */
+const implementation = await (selection === 'pg'
+  ? import('./userRepository.pg.js')
+  : import('./userRepository.memory.js'));
+
+/* -------------------------------------------------------------------------- */
+/* The interface. Both implementations provide exactly these eight.            */
+/* -------------------------------------------------------------------------- */
+
+/** findById(id) -> user | null */
+export const findById = implementation.findById;
+
+/** findByEmail(email) -> user | null. The caller lowercases; both stores also
+ *  compare case-insensitively, so neither is the only thing standing between a
+ *  mixed-case address and a duplicate account. */
+export const findByEmail = implementation.findByEmail;
+
+/** findByGoogleId(sub) -> user | null. Google's `sub` claim, never an email. */
+export const findByGoogleId = implementation.findByGoogleId;
+
+/** createUser(input) -> user. Throws a 409 HttpError if the email is taken. */
+export const createUser = implementation.createUser;
+
+/** linkGoogleAccount(id, sub, patch) -> user | null. May upgrade verification
+ *  to VERIFIED; must never downgrade it. */
+export const linkGoogleAccount = implementation.linkGoogleAccount;
+
+/** saveRefreshToken(userId, sha256Hash, expiresAtIso). The HASH, never the
+ *  token — the raw value exists only inside the HTTP-only cookie. */
+export const saveRefreshToken = implementation.saveRefreshToken;
+
+/** consumeRefreshToken(hash) -> { userId } | null. SINGLE USE: reading a token
+ *  spends it, atomically, or the whole rotation design is decorative. */
+export const consumeRefreshToken = implementation.consumeRefreshToken;
+
+/** rotateRefreshToken(oldHash, newHash, expiresAtIso) -> { userId } | null.
+ *  Spend + issue successor in one step (one SQL statement under pg). This is
+ *  what POST /refresh uses; consumeRefreshToken stays for logout. */
+export const rotateRefreshToken = implementation.rotateRefreshToken;
+
+/** revokeRefreshTokensForUser(userId). Sign out everywhere. */
+export const revokeRefreshTokensForUser = implementation.revokeRefreshTokensForUser;
+
+/**
+ * Which implementation is live, for the boot summary and for tests that assert
+ * the selection rather than infer it from behaviour.
+ *
+ * NOT part of the persistence interface, and deliberately not something any
+ * route may branch on: the moment a caller writes `if (activeRepository ===
+ * 'memory')` the seam is broken and the two stores are free to diverge. It is
+ * for logging and for tests, and both of those observe rather than decide.
+ */
+export const activeRepository = selection;
+
+/**
+ * rotateRefreshToken() IS re-exported (above) — reversed on 2026-12-01.
+ *
+ * It was once pg-only, so POST /refresh used consumeRefreshToken() followed by
+ * a separate saveRefreshToken(). That stayed replay-safe but lost family_id
+ * lineage on every rotation and left a crash window with neither token valid.
+ * The double now implements it too, so the route can call the fused version
+ * without ever hitting `undefined` under the memory store.
+ */

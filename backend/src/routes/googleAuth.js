@@ -18,7 +18,7 @@
  *
  * HOW THE SESSION GETS TO THE FRONTEND
  *   The callback sets the same HTTP-only refresh cookie that password login
- *   sets, then redirects to the frontend root. No token ever appears in a URL.
+ *   sets, then redirects to the frontend /oauth2/callback. No token ever appears in a URL.
  *   The frontend needs no new code to pick this up: AuthProvider in
  *   frontend/src/lib/auth.tsx already calls refreshSession() once on mount, and
  *   that call now finds a valid cookie and returns the access token and user.
@@ -192,7 +192,10 @@ googleAuthRouter.get(
      * Landing on "/" matches what Login.tsx and Register.tsx do on success
      * (`navigate("/")`), so all three routes end in the same place.
      */
-    res.redirect(config.frontendUrl);
+    // Land on the SPA's callback page, not the root: OAuthCallback.tsx waits for
+    // AuthProvider's single mount-refresh (which reads the cookie just set) and
+    // then routes to the dashboard. Still no token in the URL.
+    res.redirect(`${config.frontendUrl}/oauth2/callback`);
   })
 );
 
