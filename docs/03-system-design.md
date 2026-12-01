@@ -30,19 +30,20 @@
        Primary Application Data
 ```
 
-> **RESOLVED 2026-09-06.** "AWS Cloud DB" throughout this document means
-> **Amazon RDS for PostgreSQL** (`ap-south-1`), chosen by Teja on 2026-09-06
-> because the data is join-heavy and because `1on1_sb` already proved a Postgres
-> schema for this exact product. The canonical record of that decision and its
-> reasoning is `docs/02-technology-stack.md` §1. Nothing here is Java or Spring
-> Boot; the whole backend is Node.js + Express.
+> **RESOLVED (updated 2026-12-01).** "AWS Cloud DB" throughout this document
+> means **PostgreSQL 19 co-located on the Lightsail box** (`oneonone-node-prod`,
+> `ap-south-1`), decided 2026-09-08 in
+> `docs/decisions/2026-09-08-hosting-settled-lightsail-vps-and-vercel.md`. That
+> superseded the 2026-09-06 choice of Amazon RDS, which was rejected on cost and
+> never provisioned. Postgres was chosen because the data is join-heavy and
+> `1on1_sb` already proved a Postgres schema for this exact product. Nothing here
+> is Java or Spring Boot; the whole backend is Node.js + Express 5.
 >
-> **It is not provisioned yet** — the account contained zero databases as of the
-> 2026-09-06 audit (`docs/deployment/10-aws-inventory-2026-09-06.md`).
+> **It is live:** production runs `USER_REPOSITORY=pg` against it (2026-12-01),
+> with the schema applied by `backend/migrations/`.
 >
-> Where the flows below still say "collection" (e.g. §7's Follow flow), that is
-> leftover MongoDB vocabulary from before the migration. Read it as "table". The
-> real relational shape — tables, keys, constraints and indexes — has now been
+> Where an older flow below still says "collection", read it as "table". The
+> real relational shape — tables, keys, constraints and indexes — has been
 > derived and lives in **`docs/architecture/01-data-model.md`**, which is the
 > schema's single source of truth. In particular, the race condition in §11 below
 > is solved there by a Postgres exclusion constraint, not by application locking.
@@ -181,7 +182,7 @@ POST /users/:id/follow
  ↓
 Authorization
  ↓
-Follow collection
+Follow table (`follow`)
  ↓
 Notification
  ↓
@@ -912,7 +913,7 @@ Later:
 
 The application should use environment variables for:
 
--   Database connection URI for RDS PostgreSQL (`DATABASE_URL`)
+-   Database connection URI for the co-located PostgreSQL (`DATABASE_URL`)
 -   JWT secrets
 -   Google OAuth credentials
 -   Gemini API key
@@ -1010,7 +1011,7 @@ with duplicated cancellation logic.
 
 -   React + TypeScript
 -   Node.js + Express
--   RDS PostgreSQL (not provisioned yet)
+-   PostgreSQL 19, co-located on the Lightsail box (live since 2026-12-01)
 -   JWT
 -   Email/password
 -   Google OAuth

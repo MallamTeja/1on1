@@ -2,8 +2,14 @@
 
 - **Date:** 2026-09-09
 - **Scope:** the `1on1` keeper repo (Node/Express + React). **Not `1on1_sb`.**
-- **Status:** findings are verified; **every remediation that touches production
-  is UNAPPROVED and unapplied.** Repo-only fixes marked ✅ are done.
+- **Status:** findings were verified on 2026-09-09. **Updated 2026-12-01:** several
+  production items are now done. They were applied by the orchestrator session on the
+  box and reported to peer 2; this doc did not re-measure them. §3 has the dated status
+  per item. Repo-only fixes marked ✅ are done.
+- **Current production (2026-12-01):** Node **26**, PostgreSQL **19** co-located,
+  `USER_REPOSITORY=pg` (real persistence; the in-memory store is no longer what
+  prod runs), Express 5 (`be6232b`). TLS is accepted but waiting on the domain
+  purchase: [17-tls-caddy-runbook.md](17-tls-caddy-runbook.md).
 - **Audited by:** read-only AWS CLI, unauthenticated HTTP probes, the public
   GitHub API, and repo source. **No SSH.** See [§0](#0-what-i-could-not-check).
 
@@ -325,7 +331,8 @@ option, not a rename that cannot be done. **Cost:** ₹0.
 script installed **22**, so production ran a different major than the backend was
 tested on. **No `engines` field in any of the three `package.json` files.**
 
-✅ Script now installs **24**. ⛔ Adding `engines` touches
+✅ Script now installs **26** (was 24 on 2026-09-09; bumped 2026-12-01 with the
+box upgrade to Node 26). ⛔ Adding `engines` touches
 `backend/package.json`, owned by another worker this round — **not done, handed
 off.**
 
@@ -335,18 +342,21 @@ off.**
 
 | # | Action | Cost | Blocks | Status |
 |---|---|---|---|---|
-| 1 | Rotate the leaked DB password | ₹0 | — | ⛔ needs box access |
+| 1 | Rotate the leaked DB password | ₹0 | — | ✅ done 2026-12-01: rotated on the box, old password verified rejected |
 | 2 | CI parse fix (restores all testing) | ₹0 | everything | ✅ done |
 | 3 | Deploy fails-closed + healthcheck | ₹0 | — | ✅ done |
 | 4 | Confirm swap; check `free -m` | ₹0 | Postgres | ⛔ needs box access |
-| 5 | Answer §0: is Postgres installed? | ₹0 | pg parcels | ⛔ needs box access |
+| 5 | Answer §0: is Postgres installed? | ₹0 | pg parcels | ✅ answered: yes, PostgreSQL **19**, co-located (2026-12-01) |
 | 6 | `pm2 startup` once on the box | ₹0 | — | ⛔ needs approval |
-| 7 | Auto-snapshots | ~₹18–45/mo | — | ⛔ needs approval |
-| 8 | pg repository + migrations land | ₹0 | item 9 | other workers |
-| 9 | **Then** `NODE_ENV=production` | ₹0 | fixes 3 defects | ⛔ blocked by 8 |
-| 10 | Domain + Caddy + LE; **close 5000** | ~₹81/mo | — | ⛔ needs decision |
+| 7 | Auto-snapshots | ~₹18–45/mo | — | 🟡 manual snapshots taken 2026-12-01; the **automatic schedule** is still not enabled |
+| 8 | pg repository + migrations land | ₹0 | item 9 | ✅ done: prod runs `USER_REPOSITORY=pg` on PG 19 (2026-12-01) |
+| 9 | **Then** `NODE_ENV=production` | ₹0 | fixes 3 defects | ⚪ unblocked (8 is done); not re-verified here, check the box's `.env` |
+| 10 | Domain + Caddy + LE; **close 5000** | ~₹81/mo | — | 🟡 decided 2026-12-01 (option 1); waiting on the domain; [runbook 17](17-tls-caddy-runbook.md) prepared |
 | 11 | Shared-secret header (after TLS) | ₹0 | needs 10 | ⛔ |
 | 12 | Retag `Project=1on1` | ₹0 | — | ⛔ needs approval |
+
+Also done 2026-12-01 (not numbered above): box upgraded to **Node 26**, and
+Express 5 / React 19 landed in `be6232b`.
 
 **Note the ordering trap:** item 9 looks like the cheapest, highest-value fix on
 the list and is the one most likely to be attempted first. **It must come after

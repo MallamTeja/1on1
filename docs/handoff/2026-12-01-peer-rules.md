@@ -76,10 +76,95 @@ Wave 1 is committed and pushed (`f2b20f1..db404e1`) and deployed to Lightsail
 | `backend/src/routes/feed.js`, `posts.js` (new), `backend/src/repositories/postRepository*.js` (new) | peer 2 (9c) |
 | `backend/migrations/0020_*`–`0029_*`, `backend/tests/feed*.test.js`, `posts*.test.js` (new) | peer 2 (9c) |
 
+### Wave 4 — the session half of the PRD loop (assigned 2026-12-01 ~20:50)
+Goal source: `docs/01-product-requirements.md` §3, §11–15, §28 — "the central
+product primitive is the **session**". Waves 1–3 are committed (`0d5ea66`).
+
+| Path | Owner |
+|---|---|
+| Offerings + availability + booking + mock payment, end to end: `frontend/src/features/offerings/**`, `features/sessions/**`, `components/BookingModal.tsx`, `lib/sessionsApi.ts` (new), `backend/src/routes/offerings.js`, `bookings.js` (new), `backend/src/repositories/offeringRepository*.js`, `bookingRepository*.js` (new), `backend/migrations/0030_*`–`0039_*`, `backend/tests/offerings*.test.js`, `bookings*.test.js` | peer 1 (c7) |
+| `frontend/src/pages/Profile.tsx`, `profile.css`, `frontend/src/features/profile/**` — **moved to peer 1 this wave** (booking entry + provider offerings live there) | peer 1 (c7) |
+| `docs/architecture/01-data-model.md` — **moved to peer 1 this wave**; peer 2 sends its notification-table amendment in its report | peer 1 (c7) |
+| Notifications end to end: `frontend/src/features/notifications/**`, `lib/notificationsApi.ts` (new), `backend/src/routes/notifications.js`, `backend/src/services/notify.js`, `backend/src/repositories/notificationRepository*.js` (new), `backend/migrations/0040_*`–`0049_*`, `backend/tests/notifications*.test.js` | peer 2 (9c) |
+| `frontend/src/components/AppShell.tsx`, Dashboard, Feed, Search, users/posts/feed routes | peer 2 (9c) (unchanged) |
+
+**Shared registration files — append-only blocks.** `frontend/src/App.tsx` and
+`backend/src/server.js` stay peer 2's, but peer 1 may add **one delimited block
+in each**: lazy imports + `<Route>`s for `/offerings`, `/sessions` in App.tsx;
+`import` + `app.use(...)` lines for offerings/bookings in server.js. Wrap each
+block in `// peer1:wave4 begin` / `// peer1:wave4 end`. Nothing else in those
+files. Re-read the file immediately before editing (the other peer may have
+just written it).
+
+**Contracts.**
+- `backend/src/services/notify.js` (peer 2) exports
+  `notify({ recipientId, type, actorId, entityType, entityId })` → Promise, and
+  must never throw into the caller (a failed notification must not fail a
+  booking). Peer 2 lands this file FIRST, as a working memory+pg version.
+  Peer 1 calls it on REQUESTED/ACCEPTED/REJECTED/RESCHEDULED/CANCELLED/COMPLETED.
+- Notification `type` strings mirror `1on1_sb` `NotificationType` enum names.
+- AppShell nav links for `/offerings`, `/sessions`, `/notifications`: peer 2
+  adds all three (links only); peer 1 reports its route paths.
+- **Realtime is deferred to the meeting-room wave.** Notifications use
+  polling (unread-count) this wave: Vercel rewrites cannot proxy WebSocket
+  upgrades, and `https://` pages cannot open `ws://` to the box until
+  Lightsail has TLS (`docs/decisions/2026-09-09-tls-between-vercel-and-lightsail.md`).
+
+### Wave 5 — peer 2 (9c): meeting room (PRD §16–18) — assigned 2026-12-01 ~21:08
+| Path | Owner |
+|---|---|
+| `frontend/src/features/meeting/**`, `lib/meetingApi.ts` (new), `backend/src/routes/meetings.js`, `backend/src/services/meetings.js`, `backend/src/realtime/**`, `backend/src/repositories/meetingRepository*.js` (new), `backend/migrations/0050_*`–`0059_*`, `backend/tests/meeting*.test.js`, `realtime*.test.js` | peer 2 (9c) |
+| `pnpm-lock.yaml`, `backend/package.json`, `frontend/package.json` — **peer 2 holds the lock this wave** for `socket.io` + `socket.io-client` only; peer 1 makes no installs this wave | peer 2 (9c) |
+
+**Contracts.** `backend/src/services/meetings.js` (peer 2) exports
+`createMeetingForBooking(bookingId)` → `{ meetingId }`, idempotent (a second
+call returns the same meeting). Peer 1 calls it on ACCEPTED at its named hook.
+Prod realtime stays blocked on TLS. **Decided 2026-12-01 by Teja: buy a domain +
+Caddy** (ADR option 1); waiting on the domain purchase. Local dev only until then.
+- No-show (decided): reportable only after `scheduledStartAt` + 15 min grace,
+  only against the other party (derived from role), refund recorded as pending;
+  later verified from meeting attendance.
+- `meetingId` is not copied onto `session_booking`; the meeting row keys on `booking_id`.
+
+### Wave 4 ratified additions — peer 1 (c7)
+`backend/src/lib/slots.js`, `backend/src/lib/sessionRules.js`,
+`backend/src/services/payments.js` are peer 1's. App.tsx carries **two**
+`peer1:wave4` regions (module-scope lazy imports + JSX routes) — accepted.
+
+### Wave 7 — peer 1 (c7): reviews after a completed session (PRD §4, §11)
+| Path | Owner |
+|---|---|
+| `backend/src/routes/reviews.js`, `backend/src/repositories/reviewRepository*.js` (new), `backend/migrations/0070_*`–`0079_*`, `backend/tests/reviews*.test.js`, `frontend/src/lib/reviewsApi.ts` (new) | peer 1 (c7) |
+| Profile.tsx, features/profile/** (incl. `ReviewsSection.tsx`), features/sessions/**, 01-data-model.md — still peer 1 | peer 1 (c7) |
+| App.tsx / server.js: peer 1 may add a `peer1:wave7` region (same rules as wave 4) | peer 1 (c7) |
+
+### Wave 6 — peer 2 (9c): direct messaging (PRD §22 `sendMessage`, §28 "New message")
+| Path | Owner |
+|---|---|
+| `frontend/src/features/messages/**`, `lib/messagesApi.ts` (new), `backend/src/routes/messages.js`, `backend/src/repositories/messageRepository*.js` (new), `backend/migrations/0060_*`–`0069_*`, `backend/tests/messages*.test.js` | peer 2 (9c) |
+| `backend/src/realtime/**` — peer 2 keeps it; messaging events added there | peer 2 (9c) |
+| Lockfile/package.json lock returns to **nobody** — ask the orch first | — |
+
+### Wave 8 — peer 2 (9c): TLS prep (domain + Caddy, ADR option 1)
+| Path | Owner |
+|---|---|
+| `scripts/setup-caddy.sh` (new), `infra/Caddyfile` (new), `docs/deployment/17-tls-caddy-runbook.md` (new) | peer 2 (9c) |
+| `frontend/vercel.json` — prepared change written into the runbook only; **not edited** until the domain exists | orchestrator applies |
+
+### Wave 9 — peer 2 (9c): truth cleanup (stale docs, scripts, CI deploy safety)
+| Path | Owner |
+|---|---|
+| `scripts/setup-lightsail-server.sh`, `.github/workflows/ci-cd.yml` — **moved to peer 2** (peer 1 keeps `.npmrc` only) | peer 2 (9c) |
+| `docs/deployment/**`, `docs/decisions/**` (status lines + superseded notes only), `docs/code/**`, `docs/03-system-design.md` | peer 2 (9c) |
+| `backend/src/server.js` header comment (top-of-file block only; not the `peer1:*` regions) | peer 2 (9c) |
+| `docs/guide/**` — orchestrator's docs writers; **do not touch** | orchestrator |
+| `backend/.env.example` — stays peer 1 (`MEETING_ICE_SERVERS` line requested via orch) | peer 1 (c7) |
+
 Upgrade targets (verified on the public registries 2026-12-01): Node **26 LTS**
 (26.14.0), PostgreSQL **19** (box upgrade is a prod step — runbook only), pnpm
 12.25.1, express 5.3.0, react/react-dom 19.3.1, react-router-dom 7.18.7, vite
-8.4.0, @vitejs/plugin-react 6.3.0, typescript 7.0.2, eslint 10.16.0,
+8.4.0, @vitejs/plugin-react 6.3.0, typescript 7.0.2 (**landed as ~6.0.3** —
+typescript-eslint 8.74 needs <6.1; see `be6232b`), eslint 10.16.0,
 typescript-eslint 8.74.0, pg 8.23.1, jose 6.2.19, @types/node 26.
 
 ## Cross-peer contracts (decided by the orch)

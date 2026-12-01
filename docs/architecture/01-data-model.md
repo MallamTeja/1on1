@@ -42,7 +42,7 @@ Collaborate → Return/Review**:
 | Session supply | `session_offering`, `availability_rule`, `availability_exception` |
 | Booking | `session_booking`, `booking_preferred_slot`, `booking_participant`, `booking_status_history` |
 | Money (simulated) | `payment`, `refund` |
-| Collaboration | `conversation`, `conversation_participant`, `message` |
+| Collaboration | `conversation`, `conversation_message` (1:1 DMs, §6 as amended 2026-12-01) |
 | Reputation | `review` |
 
 Deferred features and the reasoning are in §9.
@@ -330,36 +330,21 @@ are a real consistency risk: they must be maintained in the *same transaction*
 as the row they count, ideally by trigger. Application-level `UPDATE … SET
 like_count = like_count + 1` in a separate transaction will drift.
 
-```sql
-CREATE TABLE conversation (
-    id           UUID PRIMARY KEY,
-    booking_id   UUID        REFERENCES session_booking(id) ON DELETE SET NULL,
-    created_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
-    last_message_at TIMESTAMPTZ
-);
+**[REPLACED 2026-12-01 — what shipped in migration `0060`; text from peer 2's
+wave-6 report. The earlier `conversation` / `conversation_participant` /
+`message` design is superseded.]**
 
-CREATE TABLE conversation_participant (
-    conversation_id UUID        NOT NULL REFERENCES conversation(id) ON DELETE CASCADE,
-    user_id         UUID        NOT NULL REFERENCES app_user(id)     ON DELETE CASCADE,
-    last_read_at    TIMESTAMPTZ,
-    CONSTRAINT pk_conversation_participant PRIMARY KEY (conversation_id, user_id)
-);
+**Direct messages (shipped wave 6, migration 0060).** 1:1 only:
 
-CREATE TABLE message (
-    id              BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    conversation_id UUID        NOT NULL REFERENCES conversation(id) ON DELETE CASCADE,
-    sender_id       UUID        NOT NULL REFERENCES app_user(id)     ON DELETE CASCADE,
-    body            TEXT        NOT NULL,
-    delivered_at    TIMESTAMPTZ,
-    seen_at         TIMESTAMPTZ,
-    created_at      TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-```
-
-`message` uses `bigint` — highest write volume in the schema, never addressed by
-public ID. Sent → Delivered → Seen is modelled as two nullable timestamps rather
-than a status enum: it is monotonic, and timestamps record *when*, which a
-status column cannot.
+- `conversation(id, user_low_id, user_high_id, low_last_read_at, high_last_read_at, last_message_at, created_at)`
+  - `CHECK (user_low_id < user_high_id)` and `UNIQUE (user_low_id, user_high_id)`: one thread per unordered pair, so A→B and B→A resolve to the same row, and a concurrent open is an `ON CONFLICT DO NOTHING` + read-back.
+  - **No `conversation_participant` table.** A 1:1 thread's members are its two pair columns, and read state is one pointer column per side. The participant table returns with group chat.
+- `conversation_message(id UUID, conversation_id, sender_id, body ≤ 4000, created_at)`
+  - **UUIDv7, not bigint:** message ids travel in socket payloads and keyset cursors, which validate UUIDs.
+  - **No `delivered_at`/`seen_at`:** read state is the per-side `last_read_at` pointer (unread = their messages newer than mine), and one UPDATE marks a whole thread read.
+- Index: `ix_conversation_message_thread (conversation_id, created_at DESC, id DESC)`.
+- `booking_id` on conversation is dropped. A DM isn't tied to a booking, and meeting chat lives in `meeting_message`.
+- `ck_notification_entity_type` gains `'CONVERSATION'`.
 
 ---
 
@@ -479,11 +464,14 @@ CREATE TABLE session_booking (
     seats_taken                 INTEGER       NOT NULL DEFAULT 0,
     requester_note              TEXT,
     provider_note               TEXT,
-    meeting_room_code           VARCHAR(32),
+    -- [REMOVED 2026-12-01] meeting_room_code: the meeting table keys on booking_id (§14)
     rescheduled_from_booking_id UUID          REFERENCES session_booking(id) ON DELETE SET NULL,
+    reschedule_count            SMALLINT      NOT NULL DEFAULT 0,          -- [ADDED 2026-12-01]
+    cancellation_policy_id      UUID          NOT NULL REFERENCES cancellation_policy(id), -- [ADDED 2026-12-01] frozen at request
 
     requested_at                TIMESTAMPTZ   NOT NULL DEFAULT now(),
     accepted_at                 TIMESTAMPTZ,
+    rejected_at                 TIMESTAMPTZ,                                -- [ADDED 2026-12-01]
     started_at                  TIMESTAMPTZ,
     ended_at                    TIMESTAMPTZ,
     cancelled_at                TIMESTAMPTZ,
@@ -499,8 +487,8 @@ CREATE TABLE session_booking (
     CONSTRAINT ck_booking_seats     CHECK (seats_taken >= 0
                                            AND seats_taken <= max_participants),
     CONSTRAINT ck_booking_accepted  CHECK (status <> 'ACCEPTED' OR accepted_at IS NOT NULL),
-    CONSTRAINT ck_booking_cancelled CHECK (status <> 'CANCELLED' OR cancelled_at IS NOT NULL),
-    CONSTRAINT uq_booking_room      UNIQUE (meeting_room_code)
+    CONSTRAINT ck_booking_cancelled CHECK (status <> 'CANCELLED' OR cancelled_at IS NOT NULL)
+    -- [REMOVED 2026-12-01] uq_booking_room, with its column
 );
 ```
 
@@ -667,7 +655,7 @@ CREATE TABLE refund (
 
     CONSTRAINT ck_refund_amount CHECK (amount > 0),
     CONSTRAINT ck_refund_reason CHECK (reason IN
-        ('REQUESTER_CANCELLED','PROVIDER_CANCELLED','NO_SHOW','SYSTEM','DISPUTE')),
+        ('REQUESTER_CANCELLED','PROVIDER_CANCELLED','PROVIDER_REJECTED','NO_SHOW','SYSTEM','DISPUTE')),  -- [ADDED PROVIDER_REJECTED 2026-12-01, §14.2]
     CONSTRAINT ck_refund_status CHECK (status IN ('PENDING','COMPLETED','FAILED'))
 );
 
@@ -683,8 +671,11 @@ CREATE TABLE review (
 
     CONSTRAINT ck_review_rating   CHECK (rating BETWEEN 1 AND 5),
     CONSTRAINT ck_review_not_self CHECK (reviewer_id <> reviewee_id),
-    CONSTRAINT uq_review_once     UNIQUE (booking_id, reviewer_id)   -- one review per side
+    CONSTRAINT uq_review_once     UNIQUE (booking_id, reviewer_id),  -- one review per side
+    CONSTRAINT ck_review_body_len CHECK (body IS NULL OR char_length(body) <= 2000)  -- [ADDED 2026-12-01, 0070]
 );
+-- [ADDED 2026-12-01, 0070] ix_review_reviewee (reviewee_id, created_at DESC) WHERE is_public;
+-- ix_review_reviewer (reviewer_id); trg_review_rating recomputes app_user.rating_avg/rating_count. See §16.2.
 ```
 
 **[CHANGED] — `ck_payment_method` narrowed to `('MOCK')`.** `1on1_sb` allowed
@@ -793,8 +784,9 @@ maintenance cost plus a misleading map of the product:
 `agent_action` (AI moderation/agent audit) · `poll_option`, `poll_vote` ·
 `user_block`, `report` · `user_skill`, `user_experience`, `user_education`,
 `user_project`, `user_link` (rich profile — add when the profile UI exists) ·
-`cancellation_policy`, `cancellation_policy_rule`, `booking_cancellation`
-(cancellation engine — see below) · `notification`.
+~~`cancellation_policy`, `cancellation_policy_rule`, `booking_cancellation`~~
+**[UN-CUT 2026-12-01 — built in migration `0030_sessions.js`, see §14]** ·
+~~`notification`~~ **[ADDED 2026-12-01 — migration `0040_notifications.js`, see §15]**.
 
 **Two worth calling out specifically:**
 
@@ -802,7 +794,8 @@ maintenance cost plus a misleading map of the product:
   `NOT NULL`.** That FK is removed here. When the cancellation engine
   (`docs/02` §22) is built, add the table and the FK together. This is the kind
   of dependency that silently breaks a partial port.
-- **`notification` is deferred, not rejected** — `docs/03` §26 specifies it.
+  **[DONE 2026-12-01]** — table and FK landed together in `0030_sessions.js` (§14).
+- **`notification` is deferred, not rejected** **[ARRIVED 2026-12-01, §15]** — `docs/03` §26 specifies it.
   It arrives with the notification feature; its shape (`recipient_id`,
   `read_at`, partial index `WHERE read_at IS NULL`) is already clear.
 
@@ -829,6 +822,12 @@ timestamp. Timestamps exist to stop two developers minting colliding names on
 separate branches; this schema has a single writer and is ported section by
 section from this document, so a readable order that maps onto the doc's own is
 worth more than collision-proofing nobody needs.
+**[AMENDED 2026-12-01]** The "single writer" premise stopped holding once
+peers ran in parallel. Collisions are now prevented by **reserved number
+blocks per owner** (`0030`–`0039` sessions, `0040`–`0049` notifications,
+`0050` meetings, `0060` messages, `0070`–`0079` reviews), recorded in the peer
+rules file. Filename order is still apply order, so `0030` (which creates
+`session_booking`) always runs before `0050` (whose `meeting` FK needs it).
 
 The remaining rules, for the migrations still to be written:
 
@@ -972,3 +971,182 @@ document. They must be designed before those migrations can be written.
 it as feeding the reminder scheduler, but `reminder_sent_at`
 (`V1__init.sql:543`) did not survive the port, so the sweep has no idempotency
 marker and would re-send the same reminders on every pass.
+
+---
+
+## 14. Amendments — sessions wave (migration `0030_sessions.js`, 2026-12-01)
+
+Migration `0030_sessions.js` builds §7 and §8 (except `review`), and the
+cancellation engine that §10 had cut. The SQL in that file is the source of
+truth; this section records where it departs from the sections above, and why.
+
+### 14.1 Cancellation engine (un-cut from §10)
+
+| Table | Shape | Why |
+|---|---|---|
+| `cancellation_policy` | `id UUID`, `code` UNIQUE, `name`, `no_show_refund_pct` | PRD §15: policy is **data**. A no-show is not a band (the time has passed), so it gets one flat % per policy. |
+| `cancellation_policy_rule` | `(policy_id, cancelled_by REQUESTER\|PROVIDER, min_hours_before, fee_percent, label)`, UNIQUE per band edge | The engine picks the rule for the cancelling side with the **largest `min_hours_before` that is `<=` hours left**. So bands need no upper bound and cannot leave a gap. Refund = paid − fee (never computed separately), so the two always sum exactly. |
+| `booking_cancellation` | PK = `booking_id`; `hours_before`, `original_amount`, `fee_amount`, `refund_amount`, `policy_id`, `rule_id`, `rule_label`, `reason`, `actor_role`, `cancelled_by` | The PRD §15 "store" list. `ck_cancel_money` enforces fee + refund = original. |
+
+- **Seeded `STANDARD` policy** (fixed UUID `00000000-0000-7000-8000-00000000c0de`, also the column default on `session_offering.cancellation_policy_id`):
+  - requester ≥3 h → 10% fee
+  - requester ≥1 h → 20% fee
+  - requester ≥0 h → 50% fee
+  - provider → 0% fee
+  - no-show 0%
+- **The booking freezes the offering's policy**, just as it freezes the price.
+- **Cancel while REQUESTED** (never accepted) refunds in full, whatever the timing.
+
+### 14.2 Bookings
+
+- **Added `booking_preferred_slot`.** It is the requester's ranked times (1–5) and follows the donor shape.
+  - `uq_pref_slot_chosen` allows at most one accepted slot per booking.
+  - Accepting a non-first slot moves the booking's window to that slot. The exclusion constraints then check the new window.
+- **Added columns:**
+  - `reschedule_count`
+  - `rejected_at`
+  - `cancellation_policy_id`, frozen at request time
+- **Removed `meeting_room_code` and `uq_booking_room`.** The `meeting` table (`0050`) keys on `booking_id`, so a second copy here could only drift. The meeting id is returned on the accept response, and from `GET /api/meetings?bookingId=`.
+- **`refund.reason` gains `PROVIDER_REJECTED`.** A rejected paid request refunds in full under its own reason.
+- **A `refund` row with `status = 'PENDING'` now means a claim, not a payout.** A no-show report is recorded this way, and the `payment` row is left untouched until a later step verifies and settles it.
+  - The verification hook is `noShowEvidence()` in `routes/bookings.js`. Meeting attendance plugs in there.
+  - A no-show can be reported only 15 minutes after the start (`NO_SHOW_GRACE_MINUTES`), and only about the **other** party.
+- **GROUP offerings can be created but not booked yet.**
+  - Booking one is refused with 409.
+  - Reason: §7.1's provider-overlap exclusion would block the second participant in a shared slot.
+  - The planned seat model (one shared booking row, `seats_taken` under `FOR UPDATE`) is still to build.
+
+### 14.3 Availability
+
+Implemented as §7 specifies (`timerange`, `ex_avail_no_overlap`, `ex_avail_exc_no_overlap`).
+
+- **Bookable slots are generated on the server** (`src/lib/slots.js`), from these inputs:
+  - weekly rules, read as wall-clock times in each rule's own IANA zone and converted per date, so DST is correct
+  - minus `BLOCKED` exceptions
+  - plus `EXTRA` windows
+  - minus live bookings and `buffer_after_minutes`
+  - minus `min_notice_minutes`
+- **A booking request must name only slots the generator would offer at that moment.** Otherwise it is refused with 409.
+
+### 14.4 New indexes (all FK indexes per §9's rule)
+
+`ix_policy_rule_policy`, `ix_offering_policy`, `ix_avail_offering`,
+`ix_booking_policy`, `ix_booking_rescheduled_from`, `ix_status_history_actor`,
+`ix_cancel_policy`, `ix_cancel_rule`, `ix_cancel_actor`.
+
+---
+
+## 15. Amendments — notifications (migration `0040_notifications.js`, 2026-12-01)
+
+Applied verbatim from peer 2's wave-4 report (`docs/handoff/2026-12-01-peer-2-wave4-report.md`). The migration file is the source of truth.
+
+**`notification`** [ADDED 2026-12-01, migration `0040_notifications.js`]
+```sql
+CREATE TABLE notification (
+    id                UUID PRIMARY KEY,                                         -- UUIDv7 from Node
+    recipient_id      UUID        NOT NULL REFERENCES app_user(id) ON DELETE CASCADE,
+    actor_id          UUID        REFERENCES app_user(id) ON DELETE SET NULL,   -- history survives actor deletion
+    notification_type VARCHAR(32) NOT NULL,                                     -- 1on1_sb NotificationType names
+    entity_type       VARCHAR(24),                                              -- FK-free polymorphic pointer
+    entity_id         UUID,
+    read_at           TIMESTAMPTZ,                                              -- NULL = unread
+    created_at        TIMESTAMPTZ NOT NULL DEFAULT now(),
+    CONSTRAINT ck_notification_type        CHECK (...19 donor types...),
+    CONSTRAINT ck_notification_entity_type CHECK (entity_type IS NULL OR entity_type IN
+        ('USER','POST','COMMENT','BOOKING','PAYMENT','MESSAGE','MEETING','CERTIFICATION','OFFERING','REVIEW','BADGE','CONVERSATION')),  -- [CONVERSATION ADDED by 0060, §6]
+    CONSTRAINT ck_notification_not_self    CHECK (actor_id IS NULL OR actor_id <> recipient_id)
+);
+CREATE INDEX ix_notification_recipient ON notification (recipient_id, created_at DESC, id DESC); -- keyset list
+CREATE INDEX ix_notification_unread    ON notification (recipient_id) WHERE read_at IS NULL;      -- the bell
+CREATE UNIQUE INDEX uq_notification_unread_dedupe
+    ON notification (recipient_id, notification_type, entity_type, entity_id, actor_id)
+    NULLS NOT DISTINCT WHERE read_at IS NULL;                                                     -- one unread per event key
+```
+Changed from `1on1_sb`:
+- **No `payload` JSONB snapshot.** The list JOINs the live actor name and post excerpt instead, so a renamed user shows the current name.
+- **The entity_type CHECK is new.** The donor left the column unchecked.
+- **Dedupe is new.** It is enforced by the index plus `INSERT … ON CONFLICT DO NOTHING`, which is atomic.
+- **Keyset tiebreak on `id`.**
+
+---
+
+## 16. Amendments — reschedule proposals and reviews (2026-12-01, wave 7)
+
+### 16.1 Reschedule is a proposal (security fix to §14.2; `0030_sessions.js` edited in place)
+
+`0030` has never been deployed to prod, so it was edited in place rather than
+amended with a follow-up migration.
+
+- **New columns on `session_booking`:** `proposed_start_at`, `proposed_end_at`, `proposed_by` (FK to `app_user`, `ON DELETE SET NULL`, indexed by `ix_booking_proposed_by`).
+- **`scheduled_*` now always holds the last AGREED time.**
+  - Before this fix, a reschedule wrote the unconfirmed proposal straight into `scheduled_*`. The cancellation fee is quoted from `scheduled_start_at`, so a requester could propose a date a year out and cancel at the cheap far-ahead fee before the provider agreed.
+  - Now the proposal is copied into `scheduled_*` only on `confirm-reschedule`. That UPDATE moves the row into ACCEPTED, so **the same exclusion constraints (§7.1) check the new window**.
+  - While a proposal is pending, the old agreed window stays reserved, because RESCHEDULED is a live status. The proposed window is not reserved; like a REQUESTED booking, it is checked when it is accepted.
+- **New constraints:**
+  - `ck_booking_proposal`: the proposed columns are all set or all NULL, and the window is valid.
+  - `ck_booking_rescheduled`: a booking in RESCHEDULED must have a proposal.
+- **Actions:**
+  - `reschedule`: only from ACCEPTED. The proposed time must be one the slot generator offers right now, the same rule a request follows.
+  - `confirm-reschedule`: the non-proposer only.
+  - `reject-reschedule` (new): the counterparty declines, or the proposer withdraws. It clears the proposal and keeps the agreed time.
+- **`reschedule_count`** counts confirmed reschedules, not proposals.
+- **Actions now carry a `from` list on top of the transition table.** REQUESTED→ACCEPTED and RESCHEDULED→ACCEPTED are both legal moves, but only `accept` may make the first, and only the reschedule actions the second. Without this, a requester could self-accept a REQUESTED booking through `confirm-reschedule`.
+
+### 16.2 `review` (migration `0070_reviews.js`)
+
+- **Table:** §8 verbatim, minus the donor's `moderation` JSONB and `updated_at`. Reviews are **not editable**, so `updated_at` would always be NULL, and there is no moderation feature.
+- **Constraints:**
+  - `ck_review_body_len` caps the body at 2000 characters.
+  - `ck_review_rating` (1–5) and `uq_review_once` (one review per booking per reviewer) are DB-enforced. The route maps `uq_review_once` to HTTP 409.
+- **Indexes:**
+  - `ix_review_reviewee (reviewee_id, created_at DESC) WHERE is_public` serves the profile list and covers the FK.
+  - `ix_review_reviewer` covers the reviewer FK.
+- **Aggregate.** The `trg_review_rating` trigger (AFTER INSERT/DELETE/UPDATE OF rating, is_public, reviewee_id) **recomputes** `app_user.rating_avg` (as `round(avg, 2)`) and `rating_count` from that user's public reviews.
+  - **Why a trigger:** these columns are read on every profile, every user card and in search ranking, while reviews are written at most twice per session. That is the case for a denormalised column, and a trigger covers every write path, including a manual `psql` fix.
+  - **Why recompute, not increment:** an incremental running average drifts and cannot repair itself; a recompute is exact and scans one user's reviews by index.
+  - **Contrast with likes:** likes are computed on read, because they are written often and have no counter column.
+- **App-enforced rules** (each returns an explicit 403 or 409, never a silent no-op):
+  - The reviewer must be a party to the booking.
+  - The booking must be COMPLETED.
+  - The reviewee is always derived as the other party.
+
+---
+
+## 17. Amendments — meeting room (migration `0050_meetings.js`, 2026-12-01)
+
+Recorded from the migration itself, which is the source of truth (peer 2's wave 5).
+
+```sql
+CREATE TABLE meeting (
+    id          UUID PRIMARY KEY,
+    booking_id  UUID        NOT NULL REFERENCES session_booking(id) ON DELETE CASCADE,
+    status      VARCHAR(12) NOT NULL DEFAULT 'SCHEDULED',
+    started_at  TIMESTAMPTZ,
+    ended_at    TIMESTAMPTZ,
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+
+    CONSTRAINT uq_meeting_booking UNIQUE (booking_id),
+    CONSTRAINT ck_meeting_status  CHECK (status IN ('SCHEDULED','ACTIVE','ENDED')),
+    CONSTRAINT ck_meeting_times   CHECK (ended_at IS NULL OR (started_at IS NOT NULL AND ended_at >= started_at))
+);
+
+CREATE TABLE meeting_message (
+    id          UUID PRIMARY KEY,
+    meeting_id  UUID        NOT NULL REFERENCES meeting(id) ON DELETE CASCADE,
+    sender_id   UUID        REFERENCES app_user(id) ON DELETE SET NULL,
+    body        TEXT        NOT NULL,
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+
+    CONSTRAINT ck_meeting_message_body CHECK (char_length(body) <= 4000 AND length(btrim(body)) > 0)
+);
+
+CREATE INDEX ix_meeting_message_meeting ON meeting_message (meeting_id, created_at DESC, id DESC);
+CREATE INDEX ix_meeting_message_sender  ON meeting_message (sender_id);
+```
+
+- **One meeting per booking** (`uq_meeting_booking`). The booking therefore keeps no
+  copy of the meeting id. `session_booking.meeting_room_code` was removed (§14.2).
+  `createMeetingForBooking()` is idempotent on this key and is called on every
+  move into ACCEPTED.
+- **The FK on `booking_id` is why `0030` must run before `0050`.** Filename order
+  guarantees that (§11).

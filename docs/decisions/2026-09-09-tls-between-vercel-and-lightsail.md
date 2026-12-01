@@ -1,7 +1,12 @@
 # TLS between Vercel and the Lightsail origin
 
 - **Date:** 2026-09-09
-- **Status:** **proposed** — needs Teja's decision. Nothing has been changed.
+- **Status:** **accepted 2026-12-01: option 1 (domain + Caddy + Let's Encrypt,
+  then close :5000).** Registrar TBD: Teja chose Route 53, against this ADR's
+  advice to use Cloudflare Registrar/Porkbun (+$0.50/mo hosted zone; noted in the
+  runbook). Execution: [runbook 17](../deployment/17-tls-caddy-runbook.md), which
+  is prepared and waiting on the domain purchase. *(Originally: "proposed — needs
+  Teja's decision. Nothing has been changed.")*
 - **Scope:** `1on1` (the Node keeper repo). Not `1on1_sb`.
 - **Supersedes nothing.** Extends
   [`2026-09-08-hosting-settled-lightsail-vps-and-vercel.md`](2026-09-08-hosting-settled-lightsail-vps-and-vercel.md),

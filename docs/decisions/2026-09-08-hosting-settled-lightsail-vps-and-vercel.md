@@ -2,6 +2,12 @@
 
 - **Status:** accepted
 - **Date:** 2026-09-08
+- **Partly superseded 2026-12-01 (versions only; the hosting decision stands):**
+  the box now runs **Node 26**, **Express 5** (upgrade commit `be6232b`) and
+  **PostgreSQL 19** (box upgrade 2026-12-01). The "Express 4" and
+  "PostgreSQL 16/17" lines below are the 2026-09-08 plan and are kept as history.
+  TLS for the origin: [2026-09-09 TLS ADR](2026-09-09-tls-between-vercel-and-lightsail.md),
+  accepted 2026-12-01.
 - **Decided by:** Teja, selecting the budget-capped $5.00/mo VPS architecture
 
 ## Context

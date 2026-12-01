@@ -12,9 +12,13 @@ Full spec in `docs/01-product-requirements.md`.
 ## Stack — decided, do not re-open
 
 - **Node.js only.** MERN-shaped, but the M is not MongoDB.
-- **Backend:** Node + Express 4, ESM (`"type": "module"`).
-- **Frontend:** React 18 + Vite + **TypeScript** (adopted 2026-09-05),
-  routing via `react-router-dom` v7.
+- **Runtime:** Node **26 LTS**, pnpm **12** (upgraded 2026-12-01, `be6232b`).
+- **Backend:** Node + **Express 5**, ESM (`"type": "module"`). No dotenv —
+  `process.loadEnvFile`.
+- **Frontend:** **React 19** + **Vite 8** + **TypeScript 6.0** (pinned below 7:
+  typescript-eslint needs <6.1), routing via `react-router-dom` v7.
+- **Database server:** PostgreSQL **19** on the Lightsail box (upgraded from 16
+  on 2026-12-01); local test clusters run PG 18.
 - **Database engine: PostgreSQL — settled.** Relational, because follows /
   sessions / bookings / availability are join-heavy, and `1on1_sb` already
   proved a Postgres schema for this exact product. The schema is designed in
