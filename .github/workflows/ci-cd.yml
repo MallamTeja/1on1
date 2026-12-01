@@ -11,13 +11,17 @@ jobs:
     name: Frontend Verification
     runs-on: ubuntu-latest
     steps:
+      # v7 (verified on GitHub 2026-12-01): v4 ran on the deprecated Node 20
+      # action runtime; v5+ run on node24.
       - name: Checkout Code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       # Node 26 LTS, matching engines.node "26.x" and devEngines.runtime in the
       # root package.json — CI must run what developers and Vercel run.
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        # v7 (verified 2026-12-01), node24 runtime. Since v6 its automatic cache
+        # only covers npm, so it never tries to cache pnpm before pnpm exists.
+        uses: actions/setup-node@v7
         with:
           node-version: 26
 
@@ -25,7 +29,9 @@ jobs:
       # on 26. With no `version:` input the action reads packageManager
       # (pnpm@12.25.1) from package.json — one pin, no second copy to drift.
       - name: Install pnpm
-        uses: pnpm/action-setup@v4
+        # v6 (verified 2026-12-01): node24 runtime (v5+) and pnpm 11+ support
+        # (v6), which pnpm 12 needs. The .npmrc parse issue is peer 1's fix.
+        uses: pnpm/action-setup@v6
 
       - name: Install Dependencies
         run: pnpm install --frozen-lockfile
@@ -51,19 +57,25 @@ jobs:
     name: Backend Test Suite & Security
     runs-on: ubuntu-latest
     steps:
+      # v7 (verified on GitHub 2026-12-01): v4 ran on the deprecated Node 20
+      # action runtime; v5+ run on node24.
       - name: Checkout Code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       # Same Node 26 as the frontend job; this one used to say 24 while the
       # other said 22, so the two jobs were testing different runtimes.
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        # v7 (verified 2026-12-01), node24 runtime. Since v6 its automatic cache
+        # only covers npm, so it never tries to cache pnpm before pnpm exists.
+        uses: actions/setup-node@v7
         with:
           node-version: 26
 
       # Same reasoning as the frontend job: no corepack on Node 26.
       - name: Install pnpm
-        uses: pnpm/action-setup@v4
+        # v6 (verified 2026-12-01): node24 runtime (v5+) and pnpm 11+ support
+        # (v6), which pnpm 12 needs. The .npmrc parse issue is peer 1's fix.
+        uses: pnpm/action-setup@v6
 
       - name: Install Dependencies
         run: pnpm install --frozen-lockfile
@@ -94,8 +106,10 @@ jobs:
     env:
       HAS_VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN != '' }}
     steps:
+      # v7 (verified on GitHub 2026-12-01): v4 ran on the deprecated Node 20
+      # action runtime; v5+ run on node24.
       - name: Checkout Code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Deploy to Vercel
         # Fails CLOSED: an unset token skips the deploy instead of handing the
@@ -146,7 +160,10 @@ jobs:
             # `-o pipefail` so a failure inside any pipeline propagates too.
             set -o pipefail
             cd /home/ubuntu/1on1
-            git pull origin main
+            # --ff-only: a hand-edit or stray commit on the box makes the pull
+            # FAIL (and, under set -e, stops the deploy) instead of silently
+            # creating a merge commit and deploying code nobody reviewed.
+            git pull --ff-only origin main
             pnpm install --frozen-lockfile
             pnpm --filter 1on1-backend run migrate:up
             # Two changes here, both load-bearing:
