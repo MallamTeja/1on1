@@ -1,0 +1,84 @@
+# =============================================================================
+# infra/Caddyfile — TLS front door for the 1on1 API on the Lightsail box
+# =============================================================================
+# Installed to /etc/caddy/Caddyfile by scripts/setup-caddy.sh, which replaces
+# the site-address token below (DOMAIN wrapped in double underscores) with the
+# API hostname, e.g. api.example.com.
+# A sed token rather than Caddy's {$ENV} placeholder: the systemd unit would
+# then need an Environment= drop-in, which is one more file to keep in sync.
+#
+# Decision: docs/decisions/2026-09-09-tls-between-vercel-and-lightsail.md
+# (option 1). Runbook: docs/deployment/17-tls-caddy-runbook.md.
+# =============================================================================
+
+# Global options: apply to every site on this server.
+{
+	# Server-wide timeouts. Deliberately NO `read_body`/`write` timeout: those
+	# would cut long-lived WebSocket tunnels (meeting signaling, DM pushes).
+	servers {
+		timeouts {
+			# Slowloris guard: a client must finish sending headers in 10 s.
+			read_header 10s
+			# Idle keep-alive connections are recycled after 2 min (RAM on a 512 MB box).
+			idle 2m
+		}
+	}
+}
+
+# The API hostname. Naming it here is what makes Caddy obtain and renew a
+# Let's Encrypt certificate for it automatically, and redirect :80 to :443.
+__DOMAIN__ {
+	# Response headers added to every proxied answer.
+	header {
+		# HSTS, STAGED: 1 day at first so a rollback to plain HTTP can't strand
+		# browsers for a year. The runbook raises it to 31536000 after a week of
+		# clean running. No includeSubDomains/preload: those bind the whole
+		# apex domain (incl. the future product URL), a decision for later.
+		Strict-Transport-Security "max-age=86400"
+		# Don't advertise the proxy software/version to scanners.
+		-Server
+	}
+
+	# Cap request bodies at the edge. Express's JSON limit is 100 kB; 1 MB
+	# here stops oversized uploads before they ever reach Node.
+	request_body {
+		# Bodies above this get 413 from Caddy.
+		max_size 1MB
+	}
+
+	# Everything (/api/* and /socket.io/*) goes to the Node process on
+	# loopback. WebSocket upgrades need no extra config: reverse_proxy performs
+	# the HTTP upgrade and tunnels the connection (Caddy docs, "Streaming").
+	reverse_proxy 127.0.0.1:5000 {
+		# On a config reload Caddy force-closes WebSockets by default; give open
+		# calls/DM tabs 5 min instead of a reconnect storm.
+		stream_close_delay 5m
+		# Cull any socket older than a day (a forgotten tab), bounding memory.
+		stream_timeout 24h
+		# Upstream (Node) transport tuning.
+		transport http {
+			# Node is local; if it does not accept in 5 s it is down -> fast 502.
+			dial_timeout 5s
+			# A normal API answer takes milliseconds; 60 s is a hung handler.
+			response_header_timeout 60s
+		}
+	}
+
+	# Access log: JSON, rotated, bounded. Caddy logs Authorization and Cookie
+	# headers as REDACTED by default, so bearer tokens and the refresh cookie
+	# never land on disk. (Socket.IO sends its token inside the socket, never
+	# in the URL, so query strings carry no credentials either.)
+	log {
+		# Own file, apart from Caddy's runtime log in journald.
+		output file /var/log/caddy/api-access.log {
+			# Rotate at 10 MiB: the box has a small disk.
+			roll_size 10MiB
+			# Keep 5 rotated files (~50 MiB worst case).
+			roll_keep 5
+			# And never more than 14 days of history.
+			roll_keep_for 336h
+		}
+		# One JSON object per line: greppable now, shippable to CloudWatch later.
+		format json
+	}
+}

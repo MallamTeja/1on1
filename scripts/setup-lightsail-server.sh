@@ -29,8 +29,13 @@
 #
 # HOW TO RUN IT — this is a PRODUCTION change; get sign-off first
 #       ssh -i <your-key.pem> ubuntu@3.111.117.195
-#       curl -sSL https://raw.githubusercontent.com/MallamTeja/1on1/main/scripts/setup-lightsail-server.sh | bash
+#       curl -fsSLo /tmp/setup-lightsail-server.sh https://raw.githubusercontent.com/MallamTeja/1on1/main/scripts/setup-lightsail-server.sh
+#       bash /tmp/setup-lightsail-server.sh
+#   Download, then run it as a FILE. Never `curl ... | bash`: apt-get reads
+#   stdin, swallows the rest of the piped script, and the run stops half-way.
 #   It is idempotent: every step checks before it acts, so a second run is safe.
+#   Re-running after TLS (docs/deployment/17-tls-caddy-runbook.md) is safe too:
+#   step 7 will not re-open port 5000 once Caddy is installed.
 # =============================================================================
 
 # Exit on first failure. Provisioning half a server is worse than provisioning
@@ -80,19 +85,31 @@ sudo apt-get update -y
 # world; they are the compensating control for that exposure.
 sudo apt-get install -y curl git ufw fail2ban unattended-upgrades build-essential
 
-echo ">>> [3/7] Installing Node.js 24 LTS, pnpm and PM2..."
-# Node 24, not 22. The backend test job runs on 24 and this repo targets Node 24
-# locally; provisioning 22 meant production ran a different major than anything
-# that had been tested. Pin the major here and nowhere else.
-if ! command -v node >/dev/null 2>&1; then
-    curl -fsSL https://deb.nodesource.com/setup_24.x | sudo -E bash -
-    sudo apt-get install -y nodejs
+echo ">>> [3/7] Installing Node.js 26 LTS, pnpm and PM2..."
+# Node 26: the box was upgraded to it on 2026-12-01 and the repo targets it
+# (be6232b). Pin the major here and nowhere else in this script.
+NODE_MAJOR=26
+# The installed major, or 0 when Node is absent (so the comparison below works).
+CURRENT_MAJOR="$(node -v 2>/dev/null | sed -E 's/^v([0-9]+).*/\1/' || true)"
+# Install when missing OR older: the old check skipped any installed Node, so a
+# box on 22/24 silently stayed there and ran an untested major.
+if [ "${CURRENT_MAJOR:-0}" -lt "${NODE_MAJOR}" ]; then
+    # NodeSource's repo for this major (URL verified to exist 2026-12-01).
+    # Downloaded to a file, then run: a piped setup script can't share stdin with apt.
+    curl -fsSLo /tmp/nodesource_setup.sh "https://deb.nodesource.com/setup_${NODE_MAJOR}.x"
+    # Adds the apt source + key; -E keeps the proxy env if one is set.
+    sudo -E bash /tmp/nodesource_setup.sh </dev/null
+    # Installs or upgrades nodejs to the new major.
+    sudo apt-get install -y nodejs </dev/null
 else
+    # Already on the target major (or newer): nothing to do.
     echo "    node $(node -v) already installed — skipping NodeSource setup."
 fi
 # pnpm is the only permitted package manager in this repo (enforced by the root
-# preinstall hook), so npm is used exactly once: to install pnpm itself.
-sudo npm install -g pnpm@11.25.0 pm2
+# preinstall hook), so npm is used exactly once: to install pnpm itself. Exact
+# version, via npm, never corepack (corepack needs elevation/pinning quirks on
+# this project's machines). pnpm@12.25.1 verified on the npm registry 2026-12-01.
+sudo npm install -g pnpm@12.25.1 pm2
 
 echo ">>> [4/7] Installing PostgreSQL..."
 sudo apt-get install -y postgresql postgresql-contrib
@@ -172,10 +189,17 @@ echo ">>> [7/7] Firewall and PM2 boot persistence..."
 sudo ufw allow OpenSSH
 sudo ufw allow 80/tcp
 sudo ufw allow 443/tcp
-# Port 5000 is open because Vercel's proxy reaches the Node process directly.
-# It should be CLOSED once a reverse proxy terminates TLS on 443 — see the TLS
-# ADR (docs/decisions/2026-09-09-tls-between-vercel-and-lightsail.md).
-sudo ufw allow 5000/tcp
+# Port 5000 is open ONLY until Caddy terminates TLS on 443. Once Caddy is
+# installed, runbook 17 binds Express to 127.0.0.1 and closes 5000; an
+# unconditional `ufw allow 5000/tcp` here would silently undo that lockdown on
+# any re-run. So: Caddy present -> never open 5000.
+if command -v caddy >/dev/null 2>&1; then
+    # Say so, so the operator knows the skip was deliberate.
+    echo "    Caddy is installed (TLS front door) — NOT opening port 5000."
+else
+    # Pre-TLS topology: Vercel's rewrite reaches Node on :5000 directly.
+    sudo ufw allow 5000/tcp
+fi
 sudo ufw --force enable
 
 # THE REBOOT FIX. `pm2 startup` emits a systemd unit that runs `pm2 resurrect`
